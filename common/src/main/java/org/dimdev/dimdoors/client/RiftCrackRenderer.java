@@ -72,7 +72,7 @@ public final class RiftCrackRenderer {
         z *= scale;
 
         vc.vertex(model, (float) (x + xJitter), (float) (y + yJitter), (float) (z + zJitter))
-                .color(0.08f, 0.08f, 0.08f, .3f)
+                .color(1f, 1f, 1f, .65f)
                 .uv(0, 0)
                 .overlayCoords(0)
                 .uv2(0)
@@ -81,7 +81,7 @@ public final class RiftCrackRenderer {
 
         if(twice) {
             vc.vertex(model, (float) (x + xJitter), (float) (y + yJitter), (float) (z + zJitter))
-                    .color(0.08f, 0.08f, 0.08f, .3f)
+                    .color(1f, 1f, 1f, .65f)
                     .uv(0, 0)
                     .overlayCoords(0)
                     .uv2(0)

@@ -1,0 +1,122 @@
+# Dimensional Doors: Thread Ripper fork (Minecraft 1.20.1)
+
+Base: DimensionalDevelopment/DimDoors, `1.20.1-multiplatform`, commit
+`22eb5a58b242966b76340ee95e5dd75eeed32412` (5.4.4). This fork remains GPLv3;
+see LICENSE.md. The mod ID and the existing blade item ID are unchanged.
+
+## Build
+
+Use a full JDK 17 and an internet connection to the upstream Gradle repositories:
+
+    ./gradlew :forge:build
+
+or:
+
+    ./gradlew :fabric:build
+
+The remapped jars should be under forge/build/libs or fabric/build/libs. Do
+not use the upstream mod and this fork together. Install the same fork on
+the server and every client, together with the required upstream dependencies.
+
+Build tooling is pinned to Architectury Plugin 3.4.164, Architectury Loom
+1.5.391, Forge 47.1.47, and Gradle 8.3 (with a verified distribution checksum).
+Both Gradle plugins resolved and initialized under JDK 17. The development
+workspace then refused the Unix-domain socket probe performed by Loom
+during configuration, before Minecraft compilation. The full mod has
+therefore not been compiled or tested in Minecraft in this workspace.
+
+On a normal Linux installation, run the build commands above. If a Gradle
+dependency fails to resolve, check the network and certificate configuration
+of your machine, rather than disabling certificate validation. Do not deploy
+on a valuable world until tested on a copy.
+
+All 17 modified/new Java files were syntax-parsed with JDK 17, and the
+numeric smoke tests passed using a full JDK 17. The numeric test can run
+independently of Minecraft:
+
+    mkdir -p /tmp/rift-tests
+    javac --release 17 -d /tmp/rift-tests common/src/main/java/org/dimdev/dimdoors/block/entity/RiftRules.java tests/RiftRulesSmokeTest.java
+    java -ea -cp /tmp/rift-tests RiftRulesSmokeTest
+
+## Controls
+
+The existing Rift Blade is renamed Thread Ripper, with 250 durability and
+stronger melee damage. Its item ID remains dimdoors:rift_blade.
+
+* Right click while targeting a creature: teleport to its near side.
+* Sneak + right click while targeting a creature: teleport behind it.
+* Right click while targeting an exposed rift: traverse it.
+* Sneak + right click while targeting an exposed rift: seal it if small enough.
+* Sneak + right click with neither target: escape to your private pocket
+  and leave an unstable white rift in the air block at your previous position.
+  The existing pocket exit returns to that position if the anchor survives.
+  Other players entering that tear do not get access to your pocket.
+* Combat teleports require a collision-free landing with solid ground. A
+  normal move costs one durability; pocket escape costs five. The default
+  cooldown is two seconds.
+
+Unstable tears use random safe terrain in loaded chunks or Limbo, rather
+than fixing a link. Closing a return anchor before its owner leaves the
+pocket can strand the owner in Limbo, consistent with upstream pocket exits.
+
+## Catastrophes and tools
+
+| Size (internal units) | Stage | Thread Ripper | Remover / Stabilizer | Mk. II tools |
+| --- | --- | --- | --- | --- |
+| 0–14.99 | Minor | Seal | Yes | Yes |
+| 15–59.99 | Unstable | Seal | Yes | Yes |
+| 60–119.99 | Devouring | No | Yes | Yes |
+| 120–239.99 | Critical | No | No | Yes |
+| 240–600 | Catastrophic | No | No | Yes |
+
+The blade never stabilizes. The remover marks a rift as closing; it shrinks
+over time, without eating or pulling anything. Stabilizers stop natural
+growth, consumption, attraction, merging and contribution to instability.
+Mk. II removers and stabilizers work up to the configured maximum.
+
+Recipes: place a standard tool in the middle of the crafting grid, stable
+fabric above and below, and netherite ingots (remover) or nether stars
+(stabilizer) on either side. Mk. II tools reuse the source tool model with
+an enchanted glint. Item IDs: dimdoors:rift_remover_mk2 and
+dimdoors:rift_stabilizer_mk2.
+
+Only unstabilized, non-closing detached rifts contribute to chunk instability.
+Their number and size increase the probability of spontaneous new rifts,
+with one spawn attempt per chunk per second. Nearby unstable/unlinked
+rifts may merge when at least one is devouring. Linked rifts and active
+private-pocket return anchors are not merged, to avoid destroying links.
+Devouring rifts destroy breakable blocks without drops, feeding their growth.
+Critical rifts also pull nearby non-creative, non-spectator entities.
+There is no entity-consumption mechanic. Pocket dimensions are protected
+from catastrophes by default. Blocks with block entities, fluids, doors,
+trapdoors and unbreakable blocks are excluded; additional blocks can be
+protected using the dimdoors:rift_protected block tag. No external land
+claim API is integrated: test on a disposable world before using on a server.
+
+Configuration is in the existing Dimensional Doors general config:
+riftBladeSealLimit, riftRemoverLimit, riftStabilizerLimit,
+riftDevouringSize, riftCriticalSize, riftCatastrophicSize, riftMaximumSize,
+riftSpawnChancePerPair, riftMaxPerChunk, riftBlockEnergy,
+riftBlocksPerSecond, riftMergeRange, riftPullEntities,
+riftsAffectPocketDimensions, threadRipperCooldown, and
+enableRiftCatastrophes. Keep thresholds in ascending order.
+Disable enableRiftCatastrophes to disable spreading, merging, consumption
+and attraction; ordinary upstream rift growth and decay still operate.
+
+## In-game test checklist
+
+On a disposable world, with both server and client using this fork:
+
+1. Check white crack geometry, core, particles and dimensional portal shader.
+2. Use the blade on a creature from front and behind, and verify that
+   walls prevent unsafe destinations.
+3. Retreat to a pocket; verify that the return door works and another
+   player cannot enter the owner's pocket through the unstable tear.
+4. Set smaller thresholds temporarily and observe block consumption,
+   nearby rift formation, merger, and critical entity attraction.
+5. Verify stable and closing rifts do not perform those actions.
+6. Test exact containment thresholds for all five tools, save/restart
+   the world, and verify rift size and stabilized/closing state persist.
+7. Verify that Mk. II upgrades craft and the old item IDs are preserved.
+8. Restore the normal configuration and monitor tick times before
+   installing in an existing world.

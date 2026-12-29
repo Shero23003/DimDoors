@@ -48,7 +48,7 @@ public final class RaycastHelper {
 		Vec3 vec3d2 = entity.getViewVector(tickDelta);
 		Vec3 vec3d3 = vec3d.add(vec3d2.x * maxDistance, vec3d2.y * maxDistance, vec3d2.z * maxDistance);
 		var box = entity.getBoundingBox().expandTowards(vec3d2.scale(maxDistance)).inflate(1.0D, 1.0D, 1.0D);
-		return ProjectileUtil.getEntityHitResult(entity, vec3d, vec3d3, box, predicate, maxDistance);
+		return ProjectileUtil.getEntityHitResult(entity, vec3d, vec3d3, box, predicate, maxDistance * maxDistance);
 	}
 
 	public static BlockHitResult findDetachRift(Entity entity, Predicate<BlockEntity> clazz) {

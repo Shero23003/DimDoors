@@ -32,3 +32,6 @@ logs
 *.hprof
 .vscode
 /test
+
+# Architectury development logs
+.architectury-transformer/

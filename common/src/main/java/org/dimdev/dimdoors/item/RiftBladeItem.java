@@ -3,142 +3,147 @@ package org.dimdev.dimdoors.item;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.DimensionalDoors;
-import org.dimdev.dimdoors.block.DimensionalPortalBlock;
-import org.dimdev.dimdoors.block.ModBlocks;
-import org.dimdev.dimdoors.block.entity.EntranceRiftBlockEntity;
-import org.dimdev.dimdoors.block.entity.RiftBlockEntity;
+import org.dimdev.dimdoors.block.entity.DetachedRiftBlockEntity;
+import org.dimdev.dimdoors.block.entity.RiftRules;
+import org.dimdev.dimdoors.block.entity.RiftCatastrophes;
 import org.dimdev.dimdoors.client.ToolTipHelper;
+import org.dimdev.dimdoors.particle.client.RiftParticleOptions;
+import org.dimdev.dimdoors.rift.targets.PrivatePocketTarget;
+import org.dimdev.dimdoors.rift.targets.UnstableTarget;
+import org.dimdev.dimdoors.world.ModDimensions;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
 
-import static org.dimdev.dimdoors.item.RaycastHelper.DETACH;
-
 public class RiftBladeItem extends SwordItem {
-	public static final String ID = "rift_blade";
+    public static final String ID = "rift_blade";
 
-	public RiftBladeItem(Item.Properties settings) {
-		super(Tiers.IRON, 3, -2.4F, settings);
-	}
+    public RiftBladeItem(Item.Properties settings) {
+        super(Tiers.DIAMOND, 4, -2.4F, settings);
+    }
 
-	@Environment(EnvType.CLIENT)
-	@Override
-	public void appendHoverText(ItemStack itemStack, @Nullable Level level, List<Component> list, TooltipFlag tooltipFlag) {
-		ToolTipHelper.processTranslation(list, this.getDescriptionId() + ".info");
-	}
+    @Environment(EnvType.CLIENT)
+    @Override
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> list, TooltipFlag flag) {
+        ToolTipHelper.processTranslation(list, this.getDescriptionId() + ".info");
+    }
 
-	@Override
-	public boolean isFoil(ItemStack itemStack) {
-		return true;
-	}
+    @Override
+    public boolean isFoil(ItemStack stack) { return true; }
 
-	@Override
-	public boolean isValidRepairItem(ItemStack item, ItemStack repairingItem) {
-		return Objects.equals(ModItems.STABLE_FABRIC.get(), repairingItem.getItem());
-	}
+    @Override
+    public boolean isValidRepairItem(ItemStack stack, ItemStack repair) {
+        return Objects.equals(ModItems.STABLE_FABRIC.get(), repair.getItem());
+    }
 
-	@Override
-	public InteractionResultHolder<ItemStack> use(Level world, Player player, InteractionHand hand) {
-		ItemStack stack = player.getItemInHand(hand);
-		HitResult hit = RaycastHelper.raycast(player, 0.0F, LivingEntity.class::isInstance);
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level world, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (player.getCooldowns().isOnCooldown(this)) return InteractionResultHolder.fail(stack);
+        if (world.isClientSide) return InteractionResultHolder.success(stack);
+        if (!(world instanceof ServerLevel server)) return InteractionResultHolder.fail(stack);
 
-		if (hit == null || hit.getType() == HitResult.Type.MISS) {
-			hit = RaycastHelper.raycast(player, 1.0F, LivingEntity.class::isInstance);
-		}
+        // Both targets are raycast server-side. Solid blocks stop combat teleportation.
+        BlockHitResult blockHit = RaycastHelper.findDetachRift(player, RaycastHelper.DETACH);
+        HitResult entityHit = RaycastHelper.raycast(player, 16, 1f, e -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator());
+        boolean riftHit = RaycastHelper.hitsDetachedRift(blockHit, world);
+        boolean livingHit = entityHit instanceof EntityHitResult
+                && (blockHit.getType() == HitResult.Type.MISS
+                || entityHit.getLocation().distanceToSqr(player.getEyePosition()) < blockHit.getLocation().distanceToSqr(player.getEyePosition()));
+        Vec3 before = player.position();
+        boolean success = false;
+        int wear = 1;
 
-		if (hit == null) {
-			hit = RaycastHelper.findDetachRift(player, DETACH);
-		}
-//
-//		if (hit == null) {
-//			hit = player.pick(16, 0, false);
-//		}
+        if (livingHit) {
+            LivingEntity target = (LivingEntity)((EntityHitResult)entityHit).getEntity();
+            success = teleportNear(server, player, target, player.isShiftKeyDown());
+        } else if (riftHit && world.getBlockEntity(blockHit.getBlockPos()) instanceof DetachedRiftBlockEntity rift) {
+            if (rift.closing) return InteractionResultHolder.fail(stack);
+            if (player.isShiftKeyDown()) {
+                if (!RiftRules.canContain(rift.size, DimensionalDoors.getConfig().getGeneralConfig().riftBladeSealLimit, false)) {
+                    player.displayClientMessage(Component.translatable("tools.rift_too_large"), true);
+                    return InteractionResultHolder.fail(stack);
+                }
+                rift.setClosing(true);
+                success = true;
+            } else {
+                success = rift.teleport(player);
+            }
+        } else if (player.isShiftKeyDown()) {
+            if (ModDimensions.isPrivatePocketDimension(world)) {
+                player.displayClientMessage(Component.translatable("item.dimdoors.rift_blade.in_pocket"), true);
+                return InteractionResultHolder.fail(stack);
+            }
+            // Use the mod's existing private pocket generator and return registry.
+            DetachedRiftBlockEntity rift = RiftCatastrophes.create(server, player.blockPosition());
+            if (rift == null) {
+                player.displayClientMessage(Component.translatable("item.dimdoors.rift_blade.no_space"), true);
+                return InteractionResultHolder.fail(stack);
+            }
+            rift.escapeAnchor = true;
+            rift.setDestination(PrivatePocketTarget.INSTANCE);
+            success = rift.teleport(player);
+            if (success) {
+                // The tear itself never grants anyone access to this player's pocket.
+                rift.setDestination(new UnstableTarget());
+                rift.size = 15;
+                rift.syncRift();
+                wear = 5;
+            } else {
+                rift.unregister();
+                server.removeBlock(rift.getBlockPos(), false);
+            }
+        }
 
-		if (world.isClientSide) {
-			if (RaycastHelper.hitsLivingEntity(hit) || RaycastHelper.hitsRift(hit, world)) {
-				return new InteractionResultHolder<>(InteractionResult.SUCCESS, stack);
-			} else {
-				player.displayClientMessage(Component.translatable(this.getDescriptionId() + ".rift_miss"), true);
-				RiftBlockEntity.showRiftCoreUntil = System.currentTimeMillis() + DimensionalDoors.getConfig().getGraphicsConfig().highlightRiftCoreFor;
-				return new InteractionResultHolder<>(InteractionResult.FAIL, stack);
-			}
-		}
+        if (!success) {
+            player.displayClientMessage(Component.translatable("item.dimdoors.rift_blade.rift_miss"), true);
+            return InteractionResultHolder.fail(stack);
+        }
+        server.sendParticles(new RiftParticleOptions(1f, 24), before.x, before.y + 1, before.z, 24, .35, .6, .35, .08);
+        if (player.level() instanceof ServerLevel arrival)
+            arrival.sendParticles(new RiftParticleOptions(1f, 24), player.getX(), player.getY() + 1, player.getZ(), 24, .35, .6, .35, .08);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 1f, 1f);
+        player.getCooldowns().addCooldown(this, Math.max(0, DimensionalDoors.getConfig().getGeneralConfig().threadRipperCooldown));
+        stack.hurtAndBreak(wear, player, a -> a.broadcastBreakEvent(hand));
+        return InteractionResultHolder.success(stack);
+    }
 
-		if (RaycastHelper.hitsLivingEntity(hit)) {
-//			double damageMultiplier = (double) stack.getDamageValue() / (double) stack.getMaxDamage(); //TODO: Decide if to remove old code or still use.
-//			// TODO: gaussian, instead or random
-//			double offsetDistance = Math.random() * damageMultiplier * 7 + 2; //TODO: make these offset distances configurable
-//			double offsetRotationYaw = (Math.random() - 0.5) * damageMultiplier * 360;
-//
-//			var playerVec = player.position();
-//			var entityVec = hit.getLocation();
-//			var offsetDirection = playerVec.subtract(entityVec).normalize();
-//			offsetDirection = offsetDirection.yRot((float) (offsetRotationYaw * Math.PI) / 180);
-//
-//			Vec3 added = entityVec.add(offsetDirection.scale(offsetDistance));
-//			BlockPos teleportPosition = new BlockPos(new Vec3i((int) added.x, (int) added. y, (int) added.z));
-//			while (world.getBlockState(teleportPosition).blocksMotion())
-//				teleportPosition = teleportPosition.above();
-//			player.teleportTo(teleportPosition.getX(), teleportPosition.getY(), teleportPosition.getZ());
-//			player.setYRot((float) (Math.random() * 2 * Math.PI));
-//
-//			stack.hurtAndBreak(1, player, a -> a.broadcastBreakEvent(hand));
-
-
-
-			// Determine target position directly from the hit location
-			Vec3 targetVec = hit.getLocation();
-
-			BlockPos teleportPosition = new BlockPos((int) targetVec.x(), (int) targetVec.y(), (int) targetVec.z());
-
-			// Ensure the target position is not inside a block
-			while (world.getBlockState(teleportPosition).blocksMotion()) {
-				teleportPosition = teleportPosition.above();
-			}
-
-			world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 1.0f, 1.0f);
-
-			// Teleport the player to the target position
-			player.teleportTo(teleportPosition.getX() + 0.5, teleportPosition.getY(), teleportPosition.getZ() + 0.5);
-
-			// Calculate and set the yaw rotation to face the target entity
-			Vec3 direction = targetVec.subtract(player.position()).normalize();
-			float yaw = (float) (Math.atan2(direction.z, direction.x) * (180 / Math.PI)) - 90;
-			player.setYRot(yaw);
-
-
-
-			// Apply damage to the item stack
-			stack.hurtAndBreak(1, player, a -> a.broadcastBreakEvent(hand));
-
-			return new InteractionResultHolder<>(InteractionResult.SUCCESS, stack);
-		} else if (RaycastHelper.hitsDetachedRift(hit, world)) {
-			BlockHitResult blockHitResult = (BlockHitResult) hit;
-			BlockPos pos = blockHitResult.getBlockPos();
-			RiftBlockEntity rift = (RiftBlockEntity) world.getBlockEntity(blockHitResult.getBlockPos());
-
-			world.setBlockAndUpdate(pos, ModBlocks.DIMENSIONAL_PORTAL.get().defaultBlockState().setValue(DimensionalPortalBlock.FACING, blockHitResult.getDirection().getOpposite()));
-			((EntranceRiftBlockEntity) world.getBlockEntity(pos)).setData(rift.getData());
-
-			stack.hurtAndBreak(1, player, a -> a.broadcastBreakEvent(hand));
-			return new InteractionResultHolder<>(InteractionResult.SUCCESS, stack);
-		}
-		return new InteractionResultHolder<>(InteractionResult.FAIL, stack);
-	}
+    private static boolean teleportNear(ServerLevel world, Player player, LivingEntity target, boolean behind) {
+        Vec3 direction = behind ? Vec3.directionFromRotation(0, target.getYRot()).scale(-1)
+                : player.position().subtract(target.position()).multiply(1,0,1).normalize();
+        if (direction.lengthSqr() < .01) direction = Vec3.directionFromRotation(0, target.getYRot()).scale(-1);
+        double separation = Math.max(1.5, target.getBbWidth() / 2 + player.getBbWidth() / 2 + .5);
+        Vec3 base = target.position().add(direction.scale(separation));
+        for (int dy : new int[]{0, 1, -1, 2, -2}) {
+            Vec3 dest = base.add(0,dy,0);
+            BlockPos pos = BlockPos.containing(dest);
+            if (!world.isInWorldBounds(pos) || !world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(pos)
+                    || !world.getBlockState(pos.below()).isFaceSturdy(world, pos.below(), net.minecraft.core.Direction.UP)
+                    || !world.getFluidState(pos).isEmpty()) continue;
+            if (!world.noCollision(player, player.getBoundingBox().move(dest.subtract(player.position())))) continue;
+            player.teleportTo(dest.x, dest.y, dest.z);
+            Vec3 face = target.position().subtract(dest);
+            player.setYRot((float)Math.toDegrees(Math.atan2(-face.x, face.z)));
+            player.fallDistance = 0;
+            return true;
+        }
+        player.displayClientMessage(Component.translatable("item.dimdoors.rift_blade.no_space"), true);
+        return false;
+    }
 }

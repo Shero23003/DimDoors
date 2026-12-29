@@ -29,7 +29,7 @@ import java.util.Objects;
 @Environment(EnvType.CLIENT)
 public class DetachedRiftBlockEntityRenderer implements BlockEntityRenderer<DetachedRiftBlockEntity> {
     public static final ResourceLocation TESSERACT_PATH = DimensionalDoors.id("textures/other/tesseract.png");
-    private static final RGBA DEFAULT_COLOR = new RGBA(1, 0.5f, 1, 1);
+    private static final RGBA DEFAULT_COLOR = new RGBA(1, 1, 1, 1);
 
     private static final Tesseract TESSERACT = new Tesseract();
     private static final RiftCurves.PolygonInfo CURVE = RiftCurves.CURVES.get(1);
@@ -59,10 +59,7 @@ public class DetachedRiftBlockEntityRenderer implements BlockEntityRenderer<Deta
 
     private void renderTesseract(VertexConsumer vc, DetachedRiftBlockEntity rift, PoseStack matrices, float tickDelta) {
         double radian = this.nextAngle(rift, tickDelta) * TrigMath.DEG_TO_RAD;
-        RGBA color = rift.getColor();
-        if (Objects.equals(color, RGBA.NONE)) {
-            color = DEFAULT_COLOR;
-        }
+        RGBA color = DEFAULT_COLOR;
 
         matrices.pushPose();
 

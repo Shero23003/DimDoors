@@ -1,12 +1,12 @@
 modLoader = "javafml"
 loaderVersion = "[45,)"
 #issueTrackerURL = ""
-license = "MIT"
+license = "GPL-3.0"
 
 [[mods]]
 modId = "dimdoors"
 version = "${version}"
-displayName = "DimensionalDoors"
+displayName = "Dimensional Doors: Thread Ripper"
 authors = "StevenRS11, SenseiKiwi, Zixiken, Waterpicker, Robijnvogel, ZombieHDGaming, Runemoro"
 description = '''
 Bend and twist reality, creating rifts, pocket dimensions, and much more

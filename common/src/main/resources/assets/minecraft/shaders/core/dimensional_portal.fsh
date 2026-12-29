@@ -60,5 +60,6 @@ void main() {
     for (int i = 0; i < EndPortalLayers; i++) {
         color += textureProj(Sampler1, texProj0 * end_portal_layer(float(i + 1))).rgb * COLORS[i];
     }
-    fragColor = vec4(color, 1.0);
+    float brightness = clamp(dot(color, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+    fragColor = vec4(vec3(0.78 + brightness * 0.22), 1.0);
 }

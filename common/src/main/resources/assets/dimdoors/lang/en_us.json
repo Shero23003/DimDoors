@@ -1,4 +1,16 @@
 {
+  "tools.rift_too_large": "This rift is too large for this tool.",
+  "item.dimdoors.rift_blade.in_pocket": "You are already in a private pocket dimension.",
+  "item.dimdoors.rift_blade.no_space": "No safe destination or space for a rift.",
+  "item.dimdoors.rift_remover_mk2": "Rift Remover Mk. II",
+  "item.dimdoors.rift_remover_mk2.info0": "Seals even catastrophic rifts.",
+  "item.dimdoors.rift_remover_mk2.closing": "The rift is shrinking.",
+  "item.dimdoors.rift_remover_mk2.already_closing": "This rift is already closing.",
+  "item.dimdoors.rift_stabilizer_mk2": "Rift Stabilizer Mk. II",
+  "item.dimdoors.rift_stabilizer_mk2.info": "Stabilizes even catastrophic rifts without closing them.",
+  "item.dimdoors.rift_stabilizer_mk2.stabilized": "The rift has been stabilized.",
+  "item.dimdoors.rift_stabilizer_mk2.already_stabilized": "This rift is already stable.",
+
   "itemGroup.dimdoors.dimensional_doors": "Dimensional Doors",
   "itemGroup.dimdoors.decay": "Decay",
 
@@ -148,11 +160,11 @@
   "item.dimdoors.rift_remover.closing": "The rift will close soon",
   "item.dimdoors.rift_remover.already_closing": "This rift is already closing",
   "item.dimdoors.rift_stabilizer": "Rift Stabilizer",
-  "item.dimdoors.rift_stabilizer.info": "Use on a rift's core to stop its growth.",
+  "item.dimdoors.rift_stabilizer.info": "Stabilizes minor, unstable and devouring rifts.",
   "item.dimdoors.rift_stabilizer.stabilized": "The rift has been stabilized and will stop growing",
   "item.dimdoors.rift_stabilizer.already_stabilized": "This rift is already stable",
-  "item.dimdoors.rift_blade": "Rift Blade",
-  "item.dimdoors.rift_blade.rift_miss": "You can only use this item on a rift's core",
+  "item.dimdoors.rift_blade": "Thread Ripper",
+  "item.dimdoors.rift_blade.rift_miss": "Aim at a creature or rift, or sneak-use to escape to your private pocket",
   "item.dimdoors.world_thread": "World Thread",
   "item.dimdoors.infrangible_fiber": "Infrangible Fiber",
   "item.dimdoors.frayed_filament": "Frayed Filament",
@@ -175,11 +187,11 @@
   "block.dimdoors.gold_dimensional_door.info0": "Similar to a Dimensional Door",
   "block.dimdoors.gold_dimensional_door.info1": "but shinier",
   "block.dimdoors.quartz_dimensional_door.info": "Creates a pathway to your personal pocket.",
-  "item.dimdoors.rift_blade.info0": "Opens temporary doors on rifts",
-  "item.dimdoors.rift_blade.info1": "and has a teleport attack.",
-  "item.dimdoors.rift_remover.info0": "Use near exposed rift",
-  "item.dimdoors.rift_remover.info1": "to remove it and",
-  "item.dimdoors.rift_remover.info2": "any nearby rifts.",
+  "item.dimdoors.rift_blade.info0": "Use: traverse rifts or teleport to targets.",
+  "item.dimdoors.rift_blade.info1": "Sneak-use: blink behind targets, seal small rifts, or escape to your private pocket.",
+  "item.dimdoors.rift_remover.info0": "Seals minor, unstable and devouring rifts.",
+
+
   "item.dimdoors.rift_signature.bound.info1": "Leads to (%d, %d, %d)",
   "item.dimdoors.rift_signature.bound.info0": "at dimension %d",
   "item.dimdoors.rift_signature.unbound.info0": "First click stores a location;.",
@@ -372,7 +384,7 @@
   "text.autoconfig.dimdoors.option.limbo.escapeTargetWorldYSpawn.@Tooltip": "Defines the Y coordinate the player will spawn at when using \"Escape To World\"",
   "text.autoconfig.dimdoors.option.limbo.escapeToWorldSpawn": "Escape to World Spawn",
   "text.autoconfig.dimdoors.option.limbo.escapeToWorldSpawn.@Tooltip": "Boolean that determines if players exiting limbo will return relative to the worldspawn instead.  If true, escapeTargetWorld has no effect.",
-  
+
 
 
   "text.autoconfig.dimdoors.category.graphics": "Graphics Settings",

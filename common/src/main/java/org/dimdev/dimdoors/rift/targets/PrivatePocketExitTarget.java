@@ -45,7 +45,11 @@ public class PrivatePocketExitTarget extends VirtualTarget implements EntityTarg
 
 				return false;
 			} else {
-				((EntityTarget) destLoc.getBlockEntity()).receiveEntity(entity, relativePos, relativeAngle, relativeVelocity, location);
+				if (destLoc.getBlockEntity() instanceof org.dimdev.dimdoors.block.entity.DetachedRiftBlockEntity detached && detached.escapeAnchor) {
+                    detached.escapeAnchor = false;
+                    detached.syncRift();
+                }
+                ((EntityTarget) destLoc.getBlockEntity()).receiveEntity(entity, relativePos, relativeAngle, relativeVelocity, location);
 				return true;
 			}
 		} else {

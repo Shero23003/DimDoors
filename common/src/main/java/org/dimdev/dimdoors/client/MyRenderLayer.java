@@ -42,7 +42,7 @@ public class MyRenderLayer extends RenderType {
 					.setTransparencyState(new TransparencyStateShard("crack_transparency",
 							() -> {
 								RenderSystem.enableBlend();
-								RenderSystem.blendFunc(GL_ONE_MINUS_DST_COLOR, GL_ZERO);
+								RenderSystem.defaultBlendFunc();
 							},
 							() -> {
 								RenderSystem.disableBlend();
