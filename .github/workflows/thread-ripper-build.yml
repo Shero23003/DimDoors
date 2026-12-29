@@ -1,0 +1,26 @@
+name: Build Thread Ripper (Forge 1.20.1)
+on:
+  workflow_dispatch:
+  push:
+    branches: ["1.20.1-thread-ripper"]
+permissions:
+  contents: read
+jobs:
+  forge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and package Forge
+        run: bash ./gradlew :forge:build --stacktrace --no-daemon
+      - name: Upload the remapped mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: dimdoors-thread-ripper-forge-1.20.1
+          path: forge/build/libs/*-forge.jar
+          if-no-files-found: error
+          retention-days: 30
