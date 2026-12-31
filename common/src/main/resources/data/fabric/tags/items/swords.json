@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "dimdoors:rift_blade"
+    "dimdoors:rift_blade",
+    "dimdoors:thread_ripper"
   ]
 }

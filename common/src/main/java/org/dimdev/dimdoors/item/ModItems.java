@@ -47,7 +47,8 @@ public final class ModItems {
 
 	public static final RegistrySupplier<Item> RIFT_CONFIGURATION_TOOL = registerRegular("rift_configuration_tool", RiftConfigurationToolItem::new);
 
-	public static final RegistrySupplier<Item> RIFT_BLADE = registerRegular("rift_blade", properties -> new RiftBladeItem(properties.durability(250)));
+	public static final RegistrySupplier<Item> RIFT_BLADE = registerRegular("rift_blade", properties -> new RiftBladeItem(properties.durability(100)));
+	public static final RegistrySupplier<Item> THREAD_RIPPER = registerRegular("thread_ripper", properties -> new ThreadRipperItem(properties.durability(250)));
 
 	public static final RegistrySupplier<Item> RIFT_REMOVER = registerRegular("rift_remover", properties -> new RiftRemoverItem(properties.stacksTo(1).durability(120)));
     public static final RegistrySupplier<Item> RIFT_REMOVER_MK2 = registerRegular("rift_remover_mk2", properties -> new RiftRemoverItem(properties.stacksTo(1).durability(300), true));

@@ -2,7 +2,7 @@
 
 Base: DimensionalDevelopment/DimDoors, `1.20.1-multiplatform`, commit
 `22eb5a58b242966b76340ee95e5dd75eeed32412` (5.4.4). This fork remains GPLv3;
-see LICENSE.md. The mod ID and the existing blade item ID are unchanged.
+see LICENSE.md. The mod ID and the original Rift Blade item ID are unchanged. Thread Ripper has a separate item ID.
 
 ## Build
 
@@ -40,8 +40,13 @@ independently of Minecraft:
 
 ## Controls
 
-The existing Rift Blade is renamed Thread Ripper, with 250 durability and
-stronger melee damage. Its item ID remains dimdoors:rift_blade.
+The original Rift Blade (dimdoors:rift_blade) retains its upstream
+100 durability, melee stats, teleport attack and temporary-door ability.
+Thread Ripper (dimdoors:thread_ripper) has 250 durability and stronger melee
+damage. Craft it in the tesselating loom from a Rift Blade, stable fabric,
+and a netherite ingot. Existing items with the rift_blade ID become ordinary
+Rift Blades again; an old blade with more than 100 damage may break on use.
+The following controls apply specifically to Thread Ripper.
 
 * Right click while targeting a creature: teleport to its near side.
 * Sneak + right click while targeting a creature: teleport behind it.
@@ -69,7 +74,7 @@ pocket can strand the owner in Limbo, consistent with upstream pocket exits.
 | 120–239.99 | Critical | No | No | Yes |
 | 240–600 | Catastrophic | No | No | Yes |
 
-The blade never stabilizes. The remover marks a rift as closing; it shrinks
+Thread Ripper never stabilizes. The remover marks a rift as closing; it shrinks
 over time, without eating or pulling anything. Stabilizers stop natural
 growth, consumption, attraction, merging and contribution to instability.
 Mk. II removers and stabilizers work up to the configured maximum.
@@ -107,8 +112,8 @@ and attraction; ordinary upstream rift growth and decay still operate.
 
 On a disposable world, with both server and client using this fork:
 
-1. Check white crack geometry, core, particles and dimensional portal shader.
-2. Use the blade on a creature from front and behind, and verify that
+1. Check white exposed crack geometry, core and particles in daylight and darkness. Verify that door portals retain the original blue appearance, and that both swords appear separately.
+2. Use Thread Ripper on a creature from front and behind, and verify that
    walls prevent unsafe destinations.
 3. Retreat to a pocket; verify that the return door works and another
    player cannot enter the owner's pocket through the unstable tear.

@@ -1,0 +1,149 @@
+package org.dimdev.dimdoors.item;
+
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.dimdev.dimdoors.DimensionalDoors;
+import org.dimdev.dimdoors.block.entity.DetachedRiftBlockEntity;
+import org.dimdev.dimdoors.block.entity.RiftRules;
+import org.dimdev.dimdoors.block.entity.RiftCatastrophes;
+import org.dimdev.dimdoors.client.ToolTipHelper;
+import org.dimdev.dimdoors.particle.client.RiftParticleOptions;
+import org.dimdev.dimdoors.rift.targets.PrivatePocketTarget;
+import org.dimdev.dimdoors.rift.targets.UnstableTarget;
+import org.dimdev.dimdoors.world.ModDimensions;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Objects;
+
+public class ThreadRipperItem extends SwordItem {
+    public static final String ID = "thread_ripper";
+
+    public ThreadRipperItem(Item.Properties settings) {
+        super(Tiers.DIAMOND, 4, -2.4F, settings);
+    }
+
+    @Environment(EnvType.CLIENT)
+    @Override
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> list, TooltipFlag flag) {
+        ToolTipHelper.processTranslation(list, this.getDescriptionId() + ".info");
+    }
+
+    @Override
+    public boolean isFoil(ItemStack stack) { return true; }
+
+    @Override
+    public boolean isValidRepairItem(ItemStack stack, ItemStack repair) {
+        return Objects.equals(ModItems.STABLE_FABRIC.get(), repair.getItem());
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level world, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (player.getCooldowns().isOnCooldown(this)) return InteractionResultHolder.fail(stack);
+        if (world.isClientSide) return InteractionResultHolder.success(stack);
+        if (!(world instanceof ServerLevel server)) return InteractionResultHolder.fail(stack);
+
+        // Both targets are raycast server-side. Solid blocks stop combat teleportation.
+        BlockHitResult blockHit = RaycastHelper.findDetachRift(player, RaycastHelper.DETACH);
+        HitResult entityHit = RaycastHelper.raycast(player, 16, 1f, e -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator());
+        boolean riftHit = RaycastHelper.hitsDetachedRift(blockHit, world);
+        boolean livingHit = entityHit instanceof EntityHitResult
+                && (blockHit.getType() == HitResult.Type.MISS
+                || entityHit.getLocation().distanceToSqr(player.getEyePosition()) < blockHit.getLocation().distanceToSqr(player.getEyePosition()));
+        Vec3 before = player.position();
+        boolean success = false;
+        int wear = 1;
+
+        if (livingHit) {
+            LivingEntity target = (LivingEntity)((EntityHitResult)entityHit).getEntity();
+            success = teleportNear(server, player, target, player.isShiftKeyDown());
+        } else if (riftHit && world.getBlockEntity(blockHit.getBlockPos()) instanceof DetachedRiftBlockEntity rift) {
+            if (rift.closing) return InteractionResultHolder.fail(stack);
+            if (player.isShiftKeyDown()) {
+                if (!RiftRules.canContain(rift.size, DimensionalDoors.getConfig().getGeneralConfig().riftBladeSealLimit, false)) {
+                    player.displayClientMessage(Component.translatable("tools.rift_too_large"), true);
+                    return InteractionResultHolder.fail(stack);
+                }
+                rift.setClosing(true);
+                success = true;
+            } else {
+                success = rift.teleport(player);
+            }
+        } else if (player.isShiftKeyDown()) {
+            if (ModDimensions.isPrivatePocketDimension(world)) {
+                player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.in_pocket"), true);
+                return InteractionResultHolder.fail(stack);
+            }
+            // Use the mod's existing private pocket generator and return registry.
+            DetachedRiftBlockEntity rift = RiftCatastrophes.create(server, player.blockPosition());
+            if (rift == null) {
+                player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.no_space"), true);
+                return InteractionResultHolder.fail(stack);
+            }
+            rift.escapeAnchor = true;
+            rift.setDestination(PrivatePocketTarget.INSTANCE);
+            success = rift.teleport(player);
+            if (success) {
+                // The tear itself never grants anyone access to this player's pocket.
+                rift.setDestination(new UnstableTarget());
+                rift.size = 15;
+                rift.syncRift();
+                wear = 5;
+            } else {
+                rift.unregister();
+                server.removeBlock(rift.getBlockPos(), false);
+            }
+        }
+
+        if (!success) {
+            player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.rift_miss"), true);
+            return InteractionResultHolder.fail(stack);
+        }
+        server.sendParticles(new RiftParticleOptions(1f, 24), before.x, before.y + 1, before.z, 24, .35, .6, .35, .08);
+        if (player.level() instanceof ServerLevel arrival)
+            arrival.sendParticles(new RiftParticleOptions(1f, 24), player.getX(), player.getY() + 1, player.getZ(), 24, .35, .6, .35, .08);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 1f, 1f);
+        player.getCooldowns().addCooldown(this, Math.max(0, DimensionalDoors.getConfig().getGeneralConfig().threadRipperCooldown));
+        stack.hurtAndBreak(wear, player, a -> a.broadcastBreakEvent(hand));
+        return InteractionResultHolder.success(stack);
+    }
+
+    private static boolean teleportNear(ServerLevel world, Player player, LivingEntity target, boolean behind) {
+        Vec3 direction = behind ? Vec3.directionFromRotation(0, target.getYRot()).scale(-1)
+                : player.position().subtract(target.position()).multiply(1,0,1).normalize();
+        if (direction.lengthSqr() < .01) direction = Vec3.directionFromRotation(0, target.getYRot()).scale(-1);
+        double separation = Math.max(1.5, target.getBbWidth() / 2 + player.getBbWidth() / 2 + .5);
+        Vec3 base = target.position().add(direction.scale(separation));
+        for (int dy : new int[]{0, 1, -1, 2, -2}) {
+            Vec3 dest = base.add(0,dy,0);
+            BlockPos pos = BlockPos.containing(dest);
+            if (!world.isInWorldBounds(pos) || !world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(pos)
+                    || !world.getBlockState(pos.below()).isFaceSturdy(world, pos.below(), net.minecraft.core.Direction.UP)
+                    || !world.getFluidState(pos).isEmpty()) continue;
+            if (!world.noCollision(player, player.getBoundingBox().move(dest.subtract(player.position())))) continue;
+            player.teleportTo(dest.x, dest.y, dest.z);
+            Vec3 face = target.position().subtract(dest);
+            player.setYRot((float)Math.toDegrees(Math.atan2(-face.x, face.z)));
+            player.fallDistance = 0;
+            return true;
+        }
+        player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.no_space"), true);
+        return false;
+    }
+}
