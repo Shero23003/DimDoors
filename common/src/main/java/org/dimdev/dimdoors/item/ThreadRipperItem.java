@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -67,25 +68,13 @@ public class ThreadRipperItem extends SwordItem {
         boolean livingHit = entityHit instanceof EntityHitResult
                 && (blockHit.getType() == HitResult.Type.MISS
                 || entityHit.getLocation().distanceToSqr(player.getEyePosition()) < blockHit.getLocation().distanceToSqr(player.getEyePosition()));
-        Entity moved = player;
         Vec3 before = player.position();
         boolean success = false;
         int wear = 1;
 
         if (livingHit) {
             LivingEntity target = (LivingEntity)((EntityHitResult)entityHit).getEntity();
-            if (player.isShiftKeyDown()) {
-                before = target.position();
-                moved = ThreadRipperDomain.send(player, target, server);
-                if (moved == null) {
-                    player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.domain_failed"), true);
-                    return InteractionResultHolder.fail(stack);
-                }
-                wear = 5;
-                success = true;
-            } else {
-                success = teleportBehind(server, player, target);
-            }
+            return new InteractionResultHolder<>(interactLivingEntity(stack, player, target, hand), stack);
         } else if (riftHit && world.getBlockEntity(blockHit.getBlockPos()) instanceof DetachedRiftBlockEntity rift) {
             // Thread Ripper can traverse rifts but never seal them.
             if (rift.closing || player.isShiftKeyDown()) return InteractionResultHolder.fail(stack);
@@ -120,13 +109,46 @@ public class ThreadRipperItem extends SwordItem {
             player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.rift_miss"), true);
             return InteractionResultHolder.fail(stack);
         }
+        finishUse(server, player, player, before, stack, hand, wear);
+        return InteractionResultHolder.success(stack);
+    }
+
+    // Minecraft dispatches a direct mob interaction separately from Item.use (air use).
+    @Override
+    public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
+        if (player.getCooldowns().isOnCooldown(this) || !target.isAlive() || target.isSpectator() || target == player)
+            return InteractionResult.FAIL;
+        if (player.level().isClientSide) return InteractionResult.SUCCESS;
+        if (!(player.level() instanceof ServerLevel server) || target.level() != server
+                || player.distanceToSqr(target) > 16 * 16 || !player.hasLineOfSight(target))
+            return InteractionResult.FAIL;
+
+        Entity moved = player;
+        Vec3 before = player.position();
+        int wear = 1;
+        if (player.isShiftKeyDown()) {
+            before = target.position();
+            moved = ThreadRipperDomain.send(player, target, server);
+            if (moved == null) {
+                player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.domain_failed"), true);
+                return InteractionResult.FAIL;
+            }
+            wear = 5;
+        } else if (!teleportBehind(server, player, target)) {
+            return InteractionResult.FAIL;
+        }
+        finishUse(server, player, moved, before, stack, hand, wear);
+        return InteractionResult.CONSUME;
+    }
+
+    private void finishUse(ServerLevel server, Player player, Entity moved, Vec3 before,
+                           ItemStack stack, InteractionHand hand, int wear) {
         server.sendParticles(new RiftParticleOptions(1f, 24), before.x, before.y + 1, before.z, 24, .35, .6, .35, .08);
         if (moved.level() instanceof ServerLevel arrival)
             arrival.sendParticles(new RiftParticleOptions(1f, 24), moved.getX(), moved.getY() + 1, moved.getZ(), 24, .35, .6, .35, .08);
         moved.level().playSound(null, moved.blockPosition(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 1f, 1f);
         player.getCooldowns().addCooldown(this, Math.max(0, DimensionalDoors.getConfig().getGeneralConfig().threadRipperCooldown));
         stack.hurtAndBreak(wear, player, a -> a.broadcastBreakEvent(hand));
-        return InteractionResultHolder.success(stack);
     }
 
     private static boolean teleportBehind(ServerLevel world, Player player, LivingEntity target) {

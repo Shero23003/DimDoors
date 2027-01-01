@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.dimdev.dimdoors.api.rift.target.EntityTarget;
 import org.dimdev.dimdoors.api.util.EntityUtils;
 import org.dimdev.dimdoors.api.util.Location;
 import org.dimdev.dimdoors.api.util.TeleportUtil;
@@ -58,16 +59,32 @@ public final class ThreadRipperDomain {
             Location entrance = registry.getPrivatePocketEntrance(owner);
             if (entrance == null || !entrance.world.equals(pocket.getWorld()) || !pocket.isInBounds(entrance.pos))
                 entrance = registry.getPocketEntrance(pocket);
-            if (entrance == null || !entrance.world.equals(pocket.getWorld()) || !pocket.isInBounds(entrance.pos)) return null;
+            if (entrance == null || !entrance.world.equals(pocket.getWorld())) {
+                LOGGER.warn("Thread Ripper: no entrance registered for domain {}", pocket.getId());
+                return null;
+            }
             ServerLevel destination = entrance.getWorld();
             if (destination == null) return null;
-            Vec3 landing = safeLanding(destination, entrance.pos, target, pocket);
-            if (landing == null) return null;
+            // Resolve the actual entrance block, including lazy chunk generation. Use the
+            // same EntityTarget entry path as a normal private-pocket door, rather than
+            // guessing where the floor of the pocket is.
+            if (!(entrance.getBlockEntity() instanceof EntityTarget portal)) {
+                LOGGER.warn("Thread Ripper: missing domain entrance block at {}", entrance.pos);
+                return null;
+            }
             Location origin = new Location(source, target.blockPosition());
             registry.setThreadRipperGuestReturn(guest, new RiftRegistry.ThreadRipperGuestReturn(pocket.getId(), origin));
+            Vec3 before = target.position();
             Entity moved;
             try {
-                moved = move(target, destination, landing);
+                boolean accepted = portal.receiveEntity(target, Vec3.ZERO,
+                        new Rotations(target.getXRot(), target.getYRot(), 0), Vec3.ZERO, null);
+                moved = target.level() == destination && !target.isRemoved() ? target : destination.getEntity(guest);
+                if (moved == null || (source == destination && moved.position().equals(before))) {
+                    registry.setThreadRipperGuestReturn(guest, previous);
+                    LOGGER.warn("Thread Ripper: domain entrance did not move guest {} (accepted={})", guest, accepted);
+                    return null;
+                }
             } catch (RuntimeException ex) {
                 // Retain the return record if the move may already have completed.
                 LOGGER.error("Thread Ripper guest teleport failed", ex);
@@ -75,8 +92,19 @@ public final class ThreadRipperDomain {
             }
             if (moved == null || moved.level() != destination) {
                 registry.setThreadRipperGuestReturn(guest, previous);
+                LOGGER.warn("Thread Ripper: no guest entity found in the destination after transfer");
                 return null;
             }
+            // The real door provides the normal arrival position. If it is obstructed,
+            // prefer an available nearby landing inside the registered domain.
+            if (!pocket.isInBounds(moved.blockPosition()) || !destination.noCollision(moved, moved.getBoundingBox())) {
+                Vec3 safe = safeLanding(destination, entrance.pos, moved, pocket);
+                if (safe != null) {
+                    Entity adjusted = move(moved, destination, safe);
+                    if (adjusted != null) moved = adjusted;
+                }
+            }
+            moved.fallDistance = 0;
             return moved;
         } catch (RuntimeException ex) {
             LOGGER.error("Unable to send entity to Thread Ripper domain", ex);

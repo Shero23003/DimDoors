@@ -2,11 +2,14 @@ package org.dimdev.dimdoors.rift.targets;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Rotations;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.api.rift.target.EntityTarget;
+import org.dimdev.dimdoors.api.util.EntityUtils;
 import org.dimdev.dimdoors.api.util.Location;
 import org.dimdev.dimdoors.api.util.TeleportUtil;
 
@@ -27,11 +30,13 @@ public class UnstableTarget extends VirtualTarget implements EntityTarget {
     @Override
     public boolean receiveEntity(Entity entity, Vec3 relativePos, Rotations relativeAngle, Vec3 relativeVelocity, Location location) {
         if (!(entity.level() instanceof ServerLevel world)) return false;
-        // Keep the upstream risk of Limbo, otherwise choose safe random terrain.
-        if (world.random.nextBoolean())
+        // One independent roll; failed terrain searches must not increase the Limbo chance.
+        double configured = DimensionalDoors.getConfig().getGeneralConfig().unstableRiftLimboChance;
+        double chance = Double.isFinite(configured) ? Math.max(0.0, Math.min(1.0, configured)) : 0.10;
+        if (world.random.nextDouble() < chance)
             return LimboTarget.INSTANCE.receiveEntity(entity, relativePos, relativeAngle, relativeVelocity, location);
         BlockPos origin = entity.blockPosition();
-        for (int attempt = 0; attempt < 32; attempt++) {
+        for (int attempt = 0; attempt < 64; attempt++) {
             int dx = world.random.nextInt(129) - 64;
             int dz = world.random.nextInt(129) - 64;
             if (dx * dx + dz * dz < 16 * 16) continue;
@@ -45,6 +50,7 @@ public class UnstableTarget extends VirtualTarget implements EntityTarget {
             TeleportUtil.teleport(entity, world, target, relativeAngle, Vec3.ZERO);
             return true;
         }
-        return LimboTarget.INSTANCE.receiveEntity(entity, relativePos, relativeAngle, relativeVelocity, location);
+        EntityUtils.chat(entity, Component.translatable("rifts.destinations.unstable.no_safe_destination"), true);
+        return false;
     }
 }

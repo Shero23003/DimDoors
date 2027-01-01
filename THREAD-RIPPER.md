@@ -60,8 +60,10 @@ The following controls apply specifically to Thread Ripper.
   normal move costs one durability; pocket escape and sending a guest cost five. The default
   cooldown is two seconds.
 
-Unstable tears use random safe terrain in loaded chunks or Limbo, rather
-than fixing a link. Closing a return anchor before its owner leaves the
+Unstable tears have a configurable 10% chance of sending an entrant to Limbo
+(unstableRiftLimboChance, from 0.0 to 1.0). Otherwise they try random safe terrain
+in loaded chunks; if none is found, the transfer fails instead of increasing
+the Limbo chance. Closing a return anchor before its owner leaves the
 pocket can strand the owner in Limbo, consistent with upstream pocket exits.
 
 ## Catastrophes and tools
@@ -103,7 +105,7 @@ riftRemoverLimit, riftStabilizerLimit,
 riftDevouringSize, riftCriticalSize, riftCatastrophicSize, riftMaximumSize,
 riftSpawnChancePerPair, riftMaxPerChunk, riftBlockEnergy,
 riftBlocksPerSecond, riftMergeRange, riftPullEntities,
-riftsAffectPocketDimensions, threadRipperCooldown, and
+riftsAffectPocketDimensions, threadRipperCooldown, unstableRiftLimboChance, and
 enableRiftCatastrophes. Keep thresholds in ascending order.
 Disable enableRiftCatastrophes to disable spreading, merging, consumption
 and attraction; ordinary upstream rift growth and decay still operate.
