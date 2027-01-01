@@ -48,8 +48,7 @@ and a netherite ingot. Existing items with the rift_blade ID become ordinary
 Rift Blades again; an old blade with more than 100 damage may break on use.
 The following controls apply specifically to Thread Ripper.
 
-* Right click while targeting a creature: teleport to its near side.
-* Sneak + right click while targeting a creature: teleport behind it.
+* Right click while targeting a creature (sneaking or standing): teleport behind it. If no safe position exists behind it, teleportation fails.
 * Right click while targeting an exposed rift: traverse it.
 * Sneak + right click while targeting an exposed rift: no action (does not seal or consume durability).
 * Sneak + right click with neither target: escape to your private pocket
@@ -113,8 +112,7 @@ and attraction; ordinary upstream rift growth and decay still operate.
 On a disposable world, with both server and client using this fork:
 
 1. Check white exposed crack geometry, core and particles in daylight and darkness. Verify that door portals retain the original blue appearance, and that both swords appear separately.
-2. Use Thread Ripper on a creature from front and behind, and verify that
-   walls prevent unsafe destinations.
+2. Target a creature from its front, back, and sides. Verify both normal and sneak-use always land behind it, and blocked rear landing spots cause the teleport to fail.
 3. Retreat to a pocket; verify that the return door works and another
    player cannot enter the owner's pocket through the unstable tear.
 4. Set smaller thresholds temporarily and observe block consumption,

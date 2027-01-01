@@ -71,7 +71,7 @@ public class ThreadRipperItem extends SwordItem {
 
         if (livingHit) {
             LivingEntity target = (LivingEntity)((EntityHitResult)entityHit).getEntity();
-            success = teleportNear(server, player, target, player.isShiftKeyDown());
+            success = teleportBehind(server, player, target);
         } else if (riftHit && world.getBlockEntity(blockHit.getBlockPos()) instanceof DetachedRiftBlockEntity rift) {
             // Thread Ripper can traverse rifts but never seal them.
             if (rift.closing || player.isShiftKeyDown()) return InteractionResultHolder.fail(stack);
@@ -115,10 +115,9 @@ public class ThreadRipperItem extends SwordItem {
         return InteractionResultHolder.success(stack);
     }
 
-    private static boolean teleportNear(ServerLevel world, Player player, LivingEntity target, boolean behind) {
-        Vec3 direction = behind ? Vec3.directionFromRotation(0, target.getYRot()).scale(-1)
-                : player.position().subtract(target.position()).multiply(1,0,1).normalize();
-        if (direction.lengthSqr() < .01) direction = Vec3.directionFromRotation(0, target.getYRot()).scale(-1);
+    private static boolean teleportBehind(ServerLevel world, Player player, LivingEntity target) {
+        // Always use the target's backward direction, never the player's approach direction.
+        Vec3 direction = Vec3.directionFromRotation(0, target.getYRot()).scale(-1);
         double separation = Math.max(1.5, target.getBbWidth() / 2 + player.getBbWidth() / 2 + .5);
         Vec3 base = target.position().add(direction.scale(separation));
         for (int dy : new int[]{0, 1, -1, 2, -2}) {
