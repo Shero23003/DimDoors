@@ -38,7 +38,6 @@ import org.dimdev.dimdoors.command.ModCommands;
 import org.dimdev.dimdoors.criteria.ModCriteria;
 import org.dimdev.dimdoors.enchantment.ModEnchants;
 import org.dimdev.dimdoors.entity.ModEntityTypes;
-import org.dimdev.dimdoors.effect.ModMobEffects;
 import org.dimdev.dimdoors.entity.stat.ModStats;
 import org.dimdev.dimdoors.fluid.ModFluids;
 import org.dimdev.dimdoors.item.ModItems;
@@ -128,7 +127,6 @@ public class DimensionalDoors {
 		ModSoundEvents.init();
 		ModFluids.init();
 		ModEntityTypes.init();
-		ModMobEffects.init();
 		ModItems.init();
 		ModBlocks.init();
 		ModCarvers.init();
