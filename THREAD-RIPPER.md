@@ -62,9 +62,13 @@ Unstable tears independently roll a destination on every crossing: 40% Overworld
 30% Nether, 15% End, and 15% Limbo. A random safe landing is searched within
 1,000 blocks of the entrant's equivalent coordinates in that dimension (the
 configurable unstableRiftSearchRadius). Nether arrivals use interior terrain,
-not the bedrock roof. The search may load/generate up to eight candidate chunks
-and rejects void, liquid and obstructed landings. If no safe landing is found,
-the transfer fails without rerolling the dimension. Closing a return anchor
+not the bedrock roof. The search continues until a valid landing is found, rejecting
+void, liquid and obstructed landings and never rerolling the chosen dimension.
+One candidate chunk is processed per five server ticks across all pending searches.
+The entrant remains in their original dimension while searching. Searches are
+cancelled if the entrant dies, disconnects, changes dimension, or the server
+stops. Optionally enable unstableRiftExpandSearch to double the radius after
+each 64 unsuccessful attempts (up to 100,000 blocks). Closing a return anchor
 before its owner leaves the pocket can strand the owner in Limbo, consistent
 with upstream pocket exits.
 
@@ -107,7 +111,7 @@ riftRemoverLimit, riftStabilizerLimit,
 riftDevouringSize, riftCriticalSize, riftCatastrophicSize, riftMaximumSize,
 riftSpawnChancePerPair, riftMaxPerChunk, riftBlockEnergy,
 riftBlocksPerSecond, riftMergeRange, riftPullEntities,
-riftsAffectPocketDimensions, threadRipperCooldown, unstableRiftSearchRadius, and
+riftsAffectPocketDimensions, threadRipperCooldown, unstableRiftSearchRadius, unstableRiftExpandSearch, and
 enableRiftCatastrophes. Keep thresholds in ascending order.
 Disable enableRiftCatastrophes to disable spreading, merging, consumption
 and attraction; ordinary upstream rift growth and decay still operate.

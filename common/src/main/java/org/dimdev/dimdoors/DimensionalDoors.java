@@ -5,6 +5,7 @@ import dev.architectury.event.EventResult;
 import dev.architectury.event.events.common.BlockEvent;
 import dev.architectury.event.events.common.InteractionEvent;
 import dev.architectury.event.events.common.TickEvent;
+import dev.architectury.event.events.common.LifecycleEvent;
 import dev.architectury.injectables.annotations.ExpectPlatform;
 import dev.architectury.networking.NetworkChannel;
 import dev.architectury.platform.Mod;
@@ -59,6 +60,7 @@ import org.dimdev.dimdoors.recipe.ModRecipeSerializers;
 import org.dimdev.dimdoors.recipe.ModRecipeTypes;
 import org.dimdev.dimdoors.rift.registry.RegistryVertex;
 import org.dimdev.dimdoors.rift.targets.Targets;
+import org.dimdev.dimdoors.rift.targets.UnstableTarget;
 import org.dimdev.dimdoors.rift.targets.VirtualTarget;
 import org.dimdev.dimdoors.screen.ModScreenHandlerTypes;
 import org.dimdev.dimdoors.sound.ModSoundEvents;
@@ -215,6 +217,10 @@ public class DimensionalDoors {
 		UseItemOnBlockCallback.EVENT.register(new UseDoorItemOnBlockCallbackListener());
 
 		TickEvent.SERVER_LEVEL_PRE.register(Decay::tick);
+		TickEvent.SERVER_LEVEL_PRE.register(world -> {
+			if (world == world.getServer().overworld()) UnstableTarget.tickPending(world.getServer());
+		});
+		LifecycleEvent.SERVER_STOPPING.register(server -> UnstableTarget.clearPending());
 	}
 
 	public static DimensionalDoorItemRegistrar getDimensionalDoorItemRegistrar() {
