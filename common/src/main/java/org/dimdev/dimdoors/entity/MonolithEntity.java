@@ -45,6 +45,10 @@ public class MonolithEntity extends Mob {
 
     private int hardcoreIdleTicks;
     private int hardcoreSneakUpdates;
+    private long hardcoreLastAlertTick = -40;
+    private static final int HARDCORE_ALERT_RANGE = 48;
+    private static final int HARDCORE_ALERT_THRESHOLD = 100;
+    private static final int HARDCORE_ALERT_COOLDOWN = 40;
     private static final int HARDCORE_GAZE_GRACE_TICKS = 20;
     private static final int HARDCORE_DECAY_INTERVAL = 4;
     private static final int HARDCORE_SNEAK_INTERVAL = 3;
@@ -82,6 +86,25 @@ public class MonolithEntity extends Mob {
         return ModDimensions.isLimboDimension(this.level())
                 && DimensionalDoors.getConfig().getLimboConfig().hardcoreLimbo
                 && this.isDangerous();
+    }
+
+    /** Share a limited warning, not a full attack. Only a Monolith actually seeing
+     * an unprotected player calls this; receiving an alert does not broadcast it. */
+    private void alertHardcoreNeighbors() {
+        if (!this.usesHardcoreGaze() || this.getAggro() < HARDCORE_ALERT_THRESHOLD) return;
+        long now = this.level().getGameTime();
+        if (now - this.hardcoreLastAlertTick < HARDCORE_ALERT_COOLDOWN) return;
+        this.hardcoreLastAlertTick = now;
+        int sharedAggro = Math.min(MAX_AGGRO / 2, this.getAggro() / 2);
+        for (MonolithEntity neighbor : this.level().getEntitiesOfClass(MonolithEntity.class,
+                this.getBoundingBox().inflate(HARDCORE_ALERT_RANGE),
+                other -> other != this && !other.isRemoved() && other.usesHardcoreGaze()
+                        && this.distanceToSqr(other) <= HARDCORE_ALERT_RANGE * HARDCORE_ALERT_RANGE)) {
+            if (neighbor.getAggro() < sharedAggro) {
+                neighbor.setAggro(sharedAggro);
+                neighbor.hardcoreIdleTicks = 0;
+            }
+        }
     }
 
     @Override
@@ -197,6 +220,7 @@ public class MonolithEntity extends Mob {
                     if (gain > 0) {
                         this.setAggro(Math.min(MAX_AGGRO, aggro + gain));
                     }
+                    this.alertHardcoreNeighbors();
                 }
                 // No visibility (including gaze-defying armor): let the server AI
                 // tick decay aggro instead of resetting it or raising it to the cap.

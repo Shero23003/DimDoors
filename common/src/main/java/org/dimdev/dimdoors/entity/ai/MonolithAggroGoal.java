@@ -14,6 +14,7 @@ import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.api.util.TeleportUtil;
 import org.dimdev.dimdoors.entity.MonolithEntity;
+import org.dimdev.dimdoors.entity.limbo.HardcoreLimboPlayer;
 import org.dimdev.dimdoors.entity.stat.ModStats;
 import org.dimdev.dimdoors.item.ModItems;
 import org.dimdev.dimdoors.network.ServerPacketHandler;
@@ -121,11 +122,13 @@ public class MonolithAggroGoal extends Goal {
                 this.mob.setAggro(0);
                 Vec3 destination = this.target.position().add(0, 256, 0);
                 if (this.mob.usesHardcoreGaze()) {
-                    // Move the player sideways by a random 64–192 blocks in addition
-                    // to the vanilla upward teleport. TeleportUtil handles world borders.
+                    // Each successive capture during this visit extends the displacement.
+                    // Limit it to five stages to avoid unbounded chunk generation.
+                    int stage = this.target instanceof ServerPlayer player
+                            ? ((HardcoreLimboPlayer) player).dimdoors$recordLimboCapture() : 1;
                     RandomSource random = RandomSource.create();
                     double angle = random.nextDouble() * Math.PI * 2.0;
-                    double distance = 64.0 + random.nextDouble() * 128.0;
+                    double distance = (64.0 + random.nextDouble() * 128.0) * stage;
                     destination = destination.add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
                 }
                 TeleportUtil.teleport(this.target, DimensionalDoors.getWorld(ModDimensions.LIMBO), destination, this.target.getVisualRotationYInDegrees());

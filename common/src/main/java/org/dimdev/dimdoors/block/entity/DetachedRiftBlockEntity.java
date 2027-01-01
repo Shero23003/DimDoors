@@ -23,6 +23,8 @@ import org.dimdev.dimdoors.block.DetachedRiftBlock;
 import org.dimdev.dimdoors.client.RiftCurves;
 import org.dimdev.dimdoors.world.decay.Decay;
 import org.dimdev.dimdoors.world.ModDimensions;
+import org.dimdev.dimdoors.rift.targets.VirtualTarget;
+import org.dimdev.dimdoors.rift.targets.UnstableTarget;
 import org.dimdev.dimdoors.world.decay.DecaySource;
 
 import java.util.List;
@@ -230,6 +232,12 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
         var config = DimensionalDoors.getConfig().getGeneralConfig();
         // One gradual, diminishing growth step per tick. Existing config values remain multipliers.
         double rate = Double.isFinite(config.riftGrowthSpeed) ? Math.max(0, config.riftGrowthSpeed) : 0;
+        // Unlinked / unstable rifts grow three times as fast in Hardcore Limbo.
+        // Preserve the server's global growth cap and the normal behavior elsewhere.
+        if (ModDimensions.isLimboDimension(server) && DimensionalDoors.getConfig().getLimboConfig().hardcoreLimbo
+                && (getDestination() == VirtualTarget.NoneTarget.INSTANCE || getDestination() instanceof UnstableTarget)) {
+            rate *= 3.0;
+        }
         double cap = RiftGrowth.maximumSize(config.riftMaximumSize);
         if (!Float.isFinite(size) || size < 0) size = 0;
         size = (float)Math.min(cap, size + rate * 0.5 / (size + 1));

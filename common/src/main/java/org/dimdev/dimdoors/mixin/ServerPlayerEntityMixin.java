@@ -17,6 +17,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.api.util.TeleportUtil;
+import org.dimdev.dimdoors.DimensionalDoors;
+import org.dimdev.dimdoors.entity.limbo.HardcoreLimboPlayer;
+import org.dimdev.dimdoors.world.HardcoreLimboRifts;
 import org.dimdev.dimdoors.block.UnravelledFabricBlock;
 import org.dimdev.dimdoors.criteria.ModCriteria;
 import org.dimdev.dimdoors.entity.limbo.LimboEntranceSource;
@@ -32,7 +35,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ServerPlayer.class, priority = 900)
-public abstract class ServerPlayerEntityMixin extends PlayerEntityMixin {
+public abstract class ServerPlayerEntityMixin extends PlayerEntityMixin implements HardcoreLimboPlayer {
 	@Shadow
 	@Final
 	private ServerRecipeBook recipeBook;
@@ -50,12 +53,36 @@ public abstract class ServerPlayerEntityMixin extends PlayerEntityMixin {
 	@Unique
 	RandomSource dimdoors_random = RandomSource.create();
 
+	@Unique private int dimdoors$limboCaptures;
+
+	@Override
+	public int dimdoors$recordLimboCapture() {
+		return dimdoors$limboCaptures = Math.min(5, dimdoors$limboCaptures + 1);
+	}
+
+	@Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+	private void dimdoors$saveLimboCaptures(CompoundTag nbt, CallbackInfo ci) {
+		nbt.putInt("dimdoors:limbo_captures", dimdoors$limboCaptures);
+	}
+
+	@Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+	private void dimdoors$loadLimboCaptures(CompoundTag nbt, CallbackInfo ci) {
+		dimdoors$limboCaptures = Math.max(0, Math.min(5, nbt.getInt("dimdoors:limbo_captures")));
+	}
+
 	public ServerPlayerEntityMixin(EntityType<? extends LivingEntity> entityType, Level world) {
 		super(entityType, world);
 	}
 
 	@Inject(method = "tick", at = @At("HEAD"))
 	public void playerTickMixin(CallbackInfo ci) {
+		ServerPlayer player = (ServerPlayer) (Object) this;
+		if (ModDimensions.isLimboDimension(player.level()) && DimensionalDoors.getConfig().getLimboConfig().hardcoreLimbo) {
+			HardcoreLimboRifts.tick(player);
+		} else {
+			dimdoors$limboCaptures = 0;
+		}
+
 		if (dimdoors_random.nextFloat() <= RANDOM_ACTION_CHANCE) {
 			if(ModDimensions.isLimboDimension(((Player)(Object)(this)).level())) {
 				tryMakingLimboLikeOtherDimensions((Player)(Object)this);
