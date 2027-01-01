@@ -35,6 +35,12 @@ public class RiftRemoverItem extends Item {
 	public static final String ID = "rift_remover";
 	public static final ResourceLocation REMOVED_RIFT_LOOT_TABLE = DimensionalDoors.id("removed_rift");
 
+	/** One extra reward tier for every 60 size units; bound extreme custom sizes. */
+	static int worldThreadMultiplier(float size) {
+		if (!Float.isFinite(size)) return 1;
+		return (int) Math.min(64.0, 1.0 + Math.floor(Math.max(0.0, size) / 60.0));
+	}
+
 	public RiftRemoverItem(Item.Properties settings) {
 		super(settings);
 	}
@@ -62,6 +68,7 @@ public class RiftRemoverItem extends Item {
 			// casting to BlockHitResult is mostly safe since RaycastHelper#hitsDetachedRift already checks hit type
 			DetachedRiftBlockEntity rift = (DetachedRiftBlockEntity) world.getBlockEntity(((BlockHitResult) hit).getBlockPos());
 			if (!Objects.requireNonNull(rift).closing) {
+				int threadMultiplier = worldThreadMultiplier(rift.size);
 				rift.setClosing(true);
 				world.playSound(null, player.blockPosition(), ModSoundEvents.RIFT_CLOSE.get(), SoundSource.BLOCKS, 0.6f, 1);
 				stack.hurtAndBreak(10, player, a -> a.broadcastBreakEvent(hand));
@@ -73,8 +80,20 @@ public class RiftRemoverItem extends Item {
 						.withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos))
 						.create(LootContextParamSets.BLOCK);
 
-				 ((ServerLevel) world).getServer().getLootData().getLootTable(REMOVED_RIFT_LOOT_TABLE).getRandomItems(ctx).forEach(stack1 -> {
-					Containers.dropItemStack(world, ((BlockHitResult) hit).getBlockPos().getX(), ((BlockHitResult) hit).getBlockPos().getY(), ((BlockHitResult) hit).getBlockPos().getZ(), stack1);
+				((ServerLevel) world).getServer().getLootData().getLootTable(REMOVED_RIFT_LOOT_TABLE).getRandomItems(ctx).forEach(reward -> {
+					// Preserve the loot table and scale only World Thread drops.
+					if (reward.is(ModItems.WORLD_THREAD.get())) {
+						long remaining = (long) reward.getCount() * threadMultiplier;
+						while (remaining > 0) {
+							ItemStack portion = reward.copy();
+							int count = (int) Math.min(remaining, portion.getMaxStackSize());
+							portion.setCount(count);
+							Containers.dropItemStack(world, pos.getX(), pos.getY(), pos.getZ(), portion);
+							remaining -= count;
+						}
+					} else {
+						Containers.dropItemStack(world, pos.getX(), pos.getY(), pos.getZ(), reward);
+					}
 				});
 
 				player.displayClientMessage(Component.translatable(this.getDescriptionId() + ".closing"), true);

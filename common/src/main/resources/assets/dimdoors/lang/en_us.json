@@ -286,7 +286,7 @@
   "text.autoconfig.dimdoors.option.general.riftGrowthSpeed": "Rift Growth Speed",
   "text.autoconfig.dimdoors.option.general.riftGrowthSpeed.@Tooltip": "Multiplier for gradual natural rift growth (default 1).",
   "text.autoconfig.dimdoors.option.general.riftMaximumSize": "Maximum Rift Size",
-  "text.autoconfig.dimdoors.option.general.riftMaximumSize.@Tooltip": "Caps natural growth, consumption growth and merged rift size (default 600).",
+  "text.autoconfig.dimdoors.option.general.riftMaximumSize.@Tooltip": "Caps natural growth, consumption growth and merged rift size (default 1200).",
   "text.autoconfig.dimdoors.option.general.enableRiftDevouring": "Rift Block Consumption",
   "text.autoconfig.dimdoors.option.general.enableRiftDevouring.@Tooltip": "Allow large detached rifts to consume nearby breakable blocks.",
   "text.autoconfig.dimdoors.option.general.riftDevouringSize": "Devouring Rift Size",

@@ -22,11 +22,12 @@ import org.jetbrains.annotations.Nullable;
 
 /** Server-side rift growth mechanics; never loads chunks to find blocks or rifts. */
 public final class RiftGrowth {
+    public static final float DEFAULT_RIFT_MAXIMUM_SIZE = 1200.0F;
     private RiftGrowth() {}
     private static final int MERGE_FLASH_TICKS = 4;
 
     static double maximumSize(float configured) {
-        return Float.isFinite(configured) ? Math.max(1, configured) : 600;
+        return Float.isFinite(configured) ? Math.max(1, configured) : DEFAULT_RIFT_MAXIMUM_SIZE;
     }
 
     /** The configured radius is the baseline for small rifts. */

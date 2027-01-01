@@ -13,6 +13,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
+import org.dimdev.dimdoors.block.entity.RiftGrowth;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -99,7 +100,7 @@ public final class ModConfig implements ConfigData {
 		@Tooltip public boolean riftBoundingBoxInCreative;
 		@Tooltip public double riftCloseSpeed = 0.1;
 		@Tooltip public double riftGrowthSpeed = 1;
-        @Tooltip public float riftMaximumSize = 600;
+        @Tooltip public float riftMaximumSize = RiftGrowth.DEFAULT_RIFT_MAXIMUM_SIZE;
         @Tooltip public boolean enableRiftDevouring = true;
         @Tooltip public float riftDevouringSize = 60;
         @Tooltip public int riftBlocksPerSecond = 2;

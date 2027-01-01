@@ -135,6 +135,11 @@ public class RiftBladeItem extends SwordItem {
 			BlockHitResult blockHitResult = (BlockHitResult) hit;
 			BlockPos pos = blockHitResult.getBlockPos();
 			DetachedRiftBlockEntity rift = (DetachedRiftBlockEntity) world.getBlockEntity(pos);
+			// A closing rift has already paid out its removal loot. Do not reopen it.
+			if (rift.closing) {
+				player.displayClientMessage(Component.translatable("item.dimdoors.rift_remover.already_closing"), true);
+				return new InteractionResultHolder<>(InteractionResult.FAIL, stack);
+			}
 
 			if (HardcoreLimboRifts.usesBladeDisplacement(world, rift) && player instanceof ServerPlayer serverPlayer) {
 				if (!HardcoreLimboRifts.displaceWithBlade(serverPlayer, rift)) {

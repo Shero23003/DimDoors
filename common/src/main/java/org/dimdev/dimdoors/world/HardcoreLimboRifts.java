@@ -13,6 +13,7 @@ import org.dimdev.dimdoors.api.util.Location;
 import org.dimdev.dimdoors.api.util.TeleportUtil;
 import org.dimdev.dimdoors.block.ModBlocks;
 import org.dimdev.dimdoors.block.entity.DetachedRiftBlockEntity;
+import org.dimdev.dimdoors.block.entity.RiftGrowth;
 import org.dimdev.dimdoors.rift.targets.VirtualTarget;
 import org.dimdev.dimdoors.rift.targets.UnstableTarget;
 import org.dimdev.dimdoors.world.level.registry.DimensionalRegistry;
@@ -66,7 +67,7 @@ public final class HardcoreLimboRifts {
             // These are unlinked physical hazards, not random destinations that
             // could bypass Hardcore Limbo's intended escape routes.
             float configured = DimensionalDoors.getConfig().getGeneralConfig().riftMaximumSize;
-            float cap = Float.isFinite(configured) ? Math.max(1.0F, configured) : 600.0F;
+            float cap = Float.isFinite(configured) ? Math.max(1.0F, configured) : RiftGrowth.DEFAULT_RIFT_MAXIMUM_SIZE;
             rift.size = Math.min(cap, 45.0F + world.random.nextFloat() * 25.0F);
             if (!rift.isRegistered()) rift.register();
             rift.syncRift();
