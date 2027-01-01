@@ -104,6 +104,8 @@ public final class ModConfig implements ConfigData {
         @Tooltip public boolean enableRiftDevouring = true;
         @Tooltip public float riftDevouringSize = 60;
         @Tooltip public int riftBlocksPerSecond = 2;
+        @Tooltip public int riftMaximumDevouringRadius = 24;
+        @Tooltip public int riftMaximumBlocksPerSecond = 128;
         @Tooltip public double riftBlockGrowth = 0.5;
         @Tooltip public boolean enableRiftMerging = true;
         @Tooltip public int riftMergeRadius = 6;

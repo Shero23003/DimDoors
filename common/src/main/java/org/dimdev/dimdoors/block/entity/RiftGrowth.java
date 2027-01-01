@@ -37,11 +37,20 @@ public final class RiftGrowth {
         return (int)Math.min(32, baseRadius + growth);
     }
 
-    /** Each threshold's worth of size adds another base consumption budget. */
-    static int consumptionBudget(float size, float threshold, int baseBudget) {
-        if (baseBudget <= 0 || size < threshold) return 0;
-        double multiplier = Math.max(1, Math.floor(size / (double)threshold));
-        return (int)Math.min(32, baseBudget * multiplier);
+    /** Expand the devouring radius as the rift grows, with an absolute server safety limit. */
+    static int devouringRadius(float size, float threshold, int maximum) {
+        if (!Float.isFinite(size) || !Float.isFinite(threshold) || threshold <= 0
+                || size < threshold || maximum <= 0) return 0;
+        return (int)Math.min(Math.min(32, maximum), 2.0 + Math.floor((size - (double) threshold) / 50.0));
+    }
+
+    /** Accelerating consumption: large tears gain more budget per size tier. */
+    static int consumptionBudget(float size, float threshold, int baseBudget, int maximum) {
+        if (!Float.isFinite(size) || !Float.isFinite(threshold) || threshold <= 0
+                || baseBudget <= 0 || maximum <= 0 || size < threshold) return 0;
+        double tier = Math.max(1, Math.floor(size / (double)threshold));
+        double multiplier = tier * (1.0 + (tier - 1.0) / 8.0);
+        return (int)Math.min(Math.min(256, maximum), baseBudget * multiplier);
     }
 
     private static boolean active(DetachedRiftBlockEntity rift) {
@@ -67,8 +76,9 @@ public final class RiftGrowth {
         }
         float threshold = Float.isFinite(config.riftDevouringSize) ? Math.max(1, config.riftDevouringSize) : 60;
         if (!config.enableRiftDevouring || !config.enableRiftDecay || rift.size < threshold) return;
-        int radius = Math.max(2, Math.min(8, 2 + (int)((rift.size - threshold) / 60)));
-        int budget = consumptionBudget(rift.size, threshold, config.riftBlocksPerSecond);
+        int radius = devouringRadius(rift.size, threshold, config.riftMaximumDevouringRadius);
+        int budget = consumptionBudget(rift.size, threshold, config.riftBlocksPerSecond, config.riftMaximumBlocksPerSecond);
+        if (radius == 0 || budget == 0) return;
         double energy = Double.isFinite(config.riftBlockGrowth) ? Math.max(0, config.riftBlockGrowth) : 0;
         int consumed = 0;
         for (int attempt = 0; attempt < budget * 12 && consumed < budget; attempt++) {
