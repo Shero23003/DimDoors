@@ -10,6 +10,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.api.util.TeleportUtil;
 import org.dimdev.dimdoors.entity.MonolithEntity;
@@ -59,7 +60,11 @@ public class MonolithAggroGoal extends Goal {
 
     public void stop() {
         this.target = null;
-        this.mob.setAggro(0);
+        // Hardcore Monoliths remember their aggro across broken line of sight.
+        // The entity's server AI tick gradually decays it instead.
+        if (!this.mob.usesHardcoreGaze()) {
+            this.mob.setAggro(0);
+        }
     }
 
     public void tick() {
@@ -114,7 +119,16 @@ public class MonolithAggroGoal extends Goal {
             // Teleport the target player if various conditions are met
             if (this.mob.getAggro() >= MAX_AGGRO && DimensionalDoors.getConfig().getMonolithsConfig().monolithTeleportation && !this.target.isCreative() && this.mob.isDangerous()) {
                 this.mob.setAggro(0);
-                TeleportUtil.teleport(this.target, DimensionalDoors.getWorld(ModDimensions.LIMBO), this.target.position().add(0, 256, 0f), this.target.getVisualRotationYInDegrees());
+                Vec3 destination = this.target.position().add(0, 256, 0);
+                if (this.mob.usesHardcoreGaze()) {
+                    // Move the player sideways by a random 64–192 blocks in addition
+                    // to the vanilla upward teleport. TeleportUtil handles world borders.
+                    RandomSource random = RandomSource.create();
+                    double angle = random.nextDouble() * Math.PI * 2.0;
+                    double distance = 64.0 + random.nextDouble() * 128.0;
+                    destination = destination.add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
+                }
+                TeleportUtil.teleport(this.target, DimensionalDoors.getWorld(ModDimensions.LIMBO), destination, this.target.getVisualRotationYInDegrees());
                 this.target.level().playSound(null, new BlockPos(new Vec3i((int) this.target.position().x, (int) this.target.position().y, (int) this.target.position().z)), ModSoundEvents.CRACK.get(), SoundSource.HOSTILE, 13, 1);
                 this.target.awardStat(ModStats.TIMES_TELEPORTED_BY_MONOLITH);
                 ServerPacketHandler.get((ServerPlayer) this.target).sendPacket(new MonolithTeleportParticlesPacket());

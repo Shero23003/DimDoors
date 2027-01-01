@@ -43,6 +43,13 @@ public class MonolithEntity extends Mob {
     private int soundTime = 0;
     private final int aggroCap;
 
+    private int hardcoreIdleTicks;
+    private int hardcoreSneakUpdates;
+    private static final int HARDCORE_GAZE_GRACE_TICKS = 20;
+    private static final int HARDCORE_DECAY_INTERVAL = 4;
+    private static final int HARDCORE_SNEAK_INTERVAL = 3;
+    private static final int HARDCORE_SPRINT_AGGRO_GAIN = 3;
+
     MonolithEntity(Level world) {
         this(ModEntityTypes.MONOLITH.get(), world);
     }
@@ -69,6 +76,12 @@ public class MonolithEntity extends Mob {
 
     public boolean isDangerous() {
         return DimensionalDoors.getConfig().getMonolithsConfig().monolithTeleportation && (ModDimensions.isLimboDimension(this.level()) || DimensionalDoors.getConfig().getMonolithsConfig().dangerousLimboMonoliths);
+    }
+
+    public boolean usesHardcoreGaze() {
+        return ModDimensions.isLimboDimension(this.level())
+                && DimensionalDoors.getConfig().getLimboConfig().hardcoreLimbo
+                && this.isDangerous();
     }
 
     @Override
@@ -141,7 +154,14 @@ public class MonolithEntity extends Mob {
 
         super.customServerAiStep();
 
-        // Check for players and update aggro levels even if there are no players in range
+        // The goal stops ticking when nobody is visible, so decay retained aggro
+        // here on the entity's server AI tick, including while protected players hide.
+        if (this.usesHardcoreGaze() && this.getAggro() > 0) {
+            if (++this.hardcoreIdleTicks >= HARDCORE_GAZE_GRACE_TICKS + HARDCORE_DECAY_INTERVAL) {
+                this.setAggro(this.getAggro() - 1);
+                this.hardcoreIdleTicks = HARDCORE_GAZE_GRACE_TICKS;
+            }
+        }
     }
 
     public void updateAggroLevel(Player player, boolean visibility) {
@@ -161,6 +181,27 @@ public class MonolithEntity extends Mob {
             }
 
             int aggro = this.entityData.get(AGGRO);
+            if (this.usesHardcoreGaze()) {
+                if (visibility) {
+                    // Sneaking builds one point per three gaze updates; walking
+                    // and standing build one point per update; sprinting builds three.
+                    this.hardcoreIdleTicks = 0;
+                    int gain;
+                    if (player.isShiftKeyDown()) {
+                        gain = ++this.hardcoreSneakUpdates >= HARDCORE_SNEAK_INTERVAL ? 1 : 0;
+                        if (gain != 0) this.hardcoreSneakUpdates = 0;
+                    } else {
+                        this.hardcoreSneakUpdates = 0;
+                        gain = player.isSprinting() ? HARDCORE_SPRINT_AGGRO_GAIN : 1;
+                    }
+                    if (gain > 0) {
+                        this.setAggro(Math.min(MAX_AGGRO, aggro + gain));
+                    }
+                }
+                // No visibility (including gaze-defying armor): let the server AI
+                // tick decay aggro instead of resetting it or raising it to the cap.
+                return;
+            }
             // Server side...
             // Rapidly increase the aggro level if this Monolith can see the player
             if (visibility) {
@@ -285,6 +326,10 @@ public class MonolithEntity extends Mob {
 
     public void setAggro(int aggro) {
         this.entityData.set(AGGRO, aggro);
+        if (aggro <= 0) {
+            this.hardcoreIdleTicks = 0;
+            this.hardcoreSneakUpdates = 0;
+        }
     }
 
     @Override
