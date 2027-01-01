@@ -1,13 +1,19 @@
 package org.dimdev.dimdoors.block.entity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.api.util.Location;
+import org.dimdev.dimdoors.block.ModBlocks;
+import org.dimdev.dimdoors.particle.client.RiftParticleOptions;
 import org.dimdev.dimdoors.rift.targets.UnstableTarget;
 import org.dimdev.dimdoors.rift.targets.VirtualTarget;
 import org.dimdev.dimdoors.world.level.registry.DimensionalRegistry;
@@ -55,18 +61,7 @@ public final class RiftGrowth {
         var config = DimensionalDoors.getConfig().getGeneralConfig();
         if (config.enableRiftMerging && mergeable(world, rift)) {
             DetachedRiftBlockEntity other = findMergeCandidate(world, rift, mergeRadius(rift.size, config.riftMergeRadius));
-            if (other != null) {
-                // The larger rift survives at its current position; never invalidate linked destinations.
-                boolean unstable = rift.getDestination() instanceof UnstableTarget || other.getDestination() instanceof UnstableTarget;
-                float combined = (float)Math.min(maximumSize(config.riftMaximumSize), (double)rift.size + other.size);
-                if (world.removeBlock(other.getBlockPos(), false)) {
-                    other.unregister();
-                    rift.size = combined;
-                    if (unstable && rift.getDestination() == VirtualTarget.NoneTarget.INSTANCE)
-                        rift.setDestination(new UnstableTarget());
-                    rift.syncRift();
-                }
-            }
+            if (other != null && mergeAtMidpoint(world, rift, other, config.riftMaximumSize)) return;
         }
         float threshold = Float.isFinite(config.riftDevouringSize) ? Math.max(1, config.riftDevouringSize) : 60;
         if (!config.enableRiftDevouring || !config.enableRiftDecay || rift.size < threshold) return;
@@ -93,6 +88,120 @@ public final class RiftGrowth {
             }
         }
         if (consumed > 0) rift.syncRift();
+    }
+
+    /** Find the nearest open block to the geometric midpoint, with a two-block fallback. */
+    @Nullable
+    private static BlockPos midpointLocation(ServerLevel world, BlockPos first, BlockPos second) {
+        Vec3 midpoint = Vec3.atCenterOf(first).add(Vec3.atCenterOf(second)).scale(0.5);
+        BlockPos center = BlockPos.containing(midpoint);
+        // Adjacent blocks can round to an existing rift position.
+        if (center.equals(first) || center.equals(second) || canPlaceMergedRift(world, center)) return center;
+        BlockPos nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (int dx = -2; dx <= 2; dx++) for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 2; dz++) {
+            if (dx * dx + dy * dy + dz * dz > 4) continue;
+            BlockPos pos = center.offset(dx, dy, dz);
+            if (!canPlaceMergedRift(world, pos)) continue;
+            double distance = Vec3.atCenterOf(pos).distanceToSqr(midpoint);
+            if (distance < nearestDistance) {
+                nearest = pos;
+                nearestDistance = distance;
+            }
+        }
+        return nearest;
+    }
+
+    private static boolean canPlaceMergedRift(ServerLevel world, BlockPos pos) {
+        if (!world.isInWorldBounds(pos) || !world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(pos)
+                || !world.getBlockState(pos).isAir() || !world.getFluidState(pos).isEmpty()) return false;
+        var registry = DimensionalRegistry.getRiftRegistry();
+        Location location = new Location(world, pos);
+        return !registry.isRiftAt(location) && registry.canMergeUnlinked(location);
+    }
+
+    private static boolean removeRift(ServerLevel world, DetachedRiftBlockEntity rift) {
+        if (world.getBlockEntity(rift.getBlockPos()) != rift) return false;
+        if (!world.removeBlock(rift.getBlockPos(), false)) return false;
+        rift.unregister();
+        return true;
+    }
+
+    private static void initializeMergedRift(DetachedRiftBlockEntity result, DetachedRiftBlockEntity primary,
+                                            boolean unstable, float size) {
+        // Copy the larger source's rift properties without sharing its mutable target.
+        result.setData(RiftData.fromNbt(RiftData.toNbt(primary.getData())));
+        result.setDestination(unstable ? new UnstableTarget() : VirtualTarget.NoneTarget.INSTANCE);
+        result.curveID = primary.curveID;
+        result.riftYaw = primary.riftYaw;
+        result.size = size;
+        if (!result.isRegistered()) result.register();
+        result.updateType();
+        result.updateProperties();
+        result.syncRift();
+    }
+
+    private static boolean mergeAtMidpoint(ServerLevel world, DetachedRiftBlockEntity first,
+                                           DetachedRiftBlockEntity second, float cap) {
+        if (!mergeable(world, first) || !mergeable(world, second)) return false;
+        BlockPos a = first.getBlockPos(), b = second.getBlockPos();
+        BlockPos midpoint = midpointLocation(world, a, b);
+        if (midpoint == null) return false;
+        boolean firstUnstable = first.getDestination() instanceof UnstableTarget;
+        boolean secondUnstable = second.getDestination() instanceof UnstableTarget;
+        float combined = (float)Math.min(maximumSize(cap), (double)first.size + second.size);
+
+        if (midpoint.equals(a) || midpoint.equals(b)) {
+            DetachedRiftBlockEntity survivor = midpoint.equals(a) ? first : second;
+            DetachedRiftBlockEntity removed = survivor == first ? second : first;
+            if (!removeRift(world, removed)) return false;
+            initializeMergedRift(survivor, first, firstUnstable || secondUnstable, combined);
+        } else {
+            // Place the destination before removing either source. An obstructed or
+            // unavailable destination therefore cannot delete the two original tears.
+            if (!canPlaceMergedRift(world, midpoint)
+                    || !world.setBlockAndUpdate(midpoint, ModBlocks.DETACHED_RIFT.get().defaultBlockState())) return false;
+            if (!(world.getBlockEntity(midpoint) instanceof DetachedRiftBlockEntity result)) {
+                world.removeBlock(midpoint, false);
+                return false;
+            }
+            boolean removedFirst = removeRift(world, first);
+            boolean removedSecond = removeRift(world, second);
+            if (!removedFirst && !removedSecond) {
+                world.removeBlock(midpoint, false);
+                return false;
+            }
+            // If an unexpected block update prevents one removal, transfer only
+            // the size of the source that was actually removed, never duplicate it.
+            DetachedRiftBlockEntity primary = removedFirst ? first : second;
+            float transferred = (float)Math.min(maximumSize(cap),
+                    (removedFirst ? first.size : 0.0) + (removedSecond ? second.size : 0.0));
+            initializeMergedRift(result, primary, (removedFirst && firstUnstable) || (removedSecond && secondUnstable), transferred);
+            if (!removedFirst || !removedSecond) return true;
+        }
+
+        cracklingMergeEffect(world, a, b, midpoint);
+        return true;
+    }
+
+    private static void cracklingMergeEffect(ServerLevel world, BlockPos a, BlockPos b, BlockPos midpoint) {
+        // Detached rift cracks are rendered one block above their block centers.
+        Vec3 start = Vec3.atCenterOf(a).add(0, 1, 0), end = Vec3.atCenterOf(b).add(0, 1, 0);
+        Vec3 delta = end.subtract(start);
+        int steps = Math.max(6, Math.min(32, (int)Math.ceil(delta.length() * 3)));
+        for (int i = 0; i <= steps; i++) {
+            double t = (double)i / steps;
+            double jitter = (i == 0 || i == steps) ? 0 : 0.4;
+            Vec3 spark = start.add(delta.scale(t)).add(
+                    (world.random.nextDouble() - 0.5) * jitter,
+                    (world.random.nextDouble() - 0.5) * jitter,
+                    (world.random.nextDouble() - 0.5) * jitter);
+            world.sendParticles(ParticleTypes.ELECTRIC_SPARK, spark.x, spark.y, spark.z, 1, .08, .08, .08, .03);
+            world.sendParticles(new RiftParticleOptions(1f, 16), spark.x, spark.y, spark.z, 1, .05, .05, .05, .02);
+        }
+        Vec3 center = Vec3.atCenterOf(midpoint).add(0, 1, 0);
+        world.sendParticles(new RiftParticleOptions(1f, 24), center.x, center.y, center.z, 20, .25, .4, .25, .04);
+        world.playSound(null, midpoint, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.BLOCKS, .25f, 1.6f);
     }
 
     @Nullable
