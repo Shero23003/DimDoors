@@ -49,7 +49,7 @@ Rift Blades again; an old blade with more than 100 damage may break on use.
 The following controls apply specifically to Thread Ripper.
 
 * Right click without sneaking while targeting a creature: teleport behind it. If no safe position exists behind it, teleportation fails.
-* Sneak + right click while targeting a creature: send it into your own private pocket (the wielder stays outside). Uses five durability on success. The target's own private-pocket links are unchanged; its return location is saved separately and the domain's exit returns it to a safe spot near where it left.
+* Sneak + right click while targeting a creature: no Thread Ripper ability. Existing saved guest return links from older versions still work.
 * Right click while targeting an exposed rift: open a temporary walk-through portal, like the original Rift Blade. Walking through it restores the detached rift; its destination, size, stabilization and return anchor are preserved.
 * Sneak + right click while targeting an exposed rift: no action (does not seal or consume durability).
 * Sneak + right click with neither target: escape to your private pocket
@@ -57,8 +57,8 @@ The following controls apply specifically to Thread Ripper.
   The existing pocket exit returns to that position if the anchor survives.
   Other players entering that tear do not get access to your pocket.
 * Combat teleports require a collision-free landing with solid ground. A
-  normal move costs one durability; pocket escape and sending a guest cost five. The default
-  cooldown is two seconds; guest casts have a separate cooldown so you may immediately follow the guest using sneak-use with no target.
+  normal move costs one durability; pocket escape costs five. The default
+  cooldown is two seconds.
 
 Unstable tears have a configurable 10% chance of sending an entrant to Limbo
 (unstableRiftLimboChance, from 0.0 to 1.0). Otherwise they try random safe terrain
@@ -115,7 +115,7 @@ and attraction; ordinary upstream rift growth and decay still operate.
 On a disposable world, with both server and client using this fork:
 
 1. Check white exposed crack geometry, core and particles in daylight and darkness. Verify that door portals retain the original blue appearance, and that both swords appear separately.
-2. Target a creature from its front, back, and sides. Verify normal right click always lands behind it and blocked rear landing spots cause the teleport to fail. Sneak-use on a mob and another player must send them into the wielder's domain without moving the wielder; verify the guest exit works after saving and restarting, and does not change either player's own pocket return link.
+2. Target a creature from its front, back, and sides. Verify normal right click always lands behind it and blocked rear landing spots cause the teleport to fail. Sneak-use on a mob or another player must not send either entity into a domain. Existing guest return links should still work after saving and restarting.
 3. Retreat to a pocket; verify that the return door works and another
    player cannot enter the owner's pocket through the unstable tear.
 4. Set smaller thresholds temporarily and observe block consumption,

@@ -10,7 +10,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
@@ -28,21 +27,15 @@ import org.dimdev.dimdoors.block.entity.RiftCatastrophes;
 import org.dimdev.dimdoors.client.ToolTipHelper;
 import org.dimdev.dimdoors.particle.client.RiftParticleOptions;
 import org.dimdev.dimdoors.rift.targets.PrivatePocketTarget;
-import org.dimdev.dimdoors.rift.targets.ThreadRipperDomain;
 import org.dimdev.dimdoors.rift.targets.UnstableTarget;
 import org.dimdev.dimdoors.world.ModDimensions;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 public class ThreadRipperItem extends SwordItem {
     public static final String ID = "thread_ripper";
-    // Guest casts have their own server-side cooldown so the caster can follow
-    // through a self-escape immediately, without enabling repeated guest spam.
-    private static final Map<Player, Long> GUEST_CAST_TICKS = new WeakHashMap<>();
 
     public ThreadRipperItem(Item.Properties settings) {
         super(Tiers.DIAMOND, 4, -2.4F, settings);
@@ -121,7 +114,7 @@ public class ThreadRipperItem extends SwordItem {
             player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.rift_miss"), true);
             return InteractionResultHolder.fail(stack);
         }
-        finishUse(server, player, player, before, stack, hand, wear, true);
+        finishUse(server, player, before, stack, hand, wear);
         return InteractionResultHolder.success(stack);
     }
 
@@ -179,44 +172,27 @@ public class ThreadRipperItem extends SwordItem {
     // Minecraft dispatches a direct mob interaction separately from Item.use (air use).
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
-        if (player.getCooldowns().isOnCooldown(this) || !target.isAlive() || target.isSpectator() || target == player)
+        if (player.isShiftKeyDown() || player.getCooldowns().isOnCooldown(this)
+                || !target.isAlive() || target.isSpectator() || target == player)
             return InteractionResult.FAIL;
         if (player.level().isClientSide) return InteractionResult.SUCCESS;
         if (!(player.level() instanceof ServerLevel server) || target.level() != server
                 || player.distanceToSqr(target) > 16 * 16 || !player.hasLineOfSight(target))
             return InteractionResult.FAIL;
 
-        Entity moved = player;
         Vec3 before = player.position();
-        int wear = 1;
-        boolean guestCast = player.isShiftKeyDown();
-        if (guestCast) {
-            long tick = server.getServer().getTickCount();
-            Long lastCast = GUEST_CAST_TICKS.get(player);
-            int cooldown = Math.max(0, DimensionalDoors.getConfig().getGeneralConfig().threadRipperCooldown);
-            if (lastCast != null && tick - lastCast < cooldown) return InteractionResult.FAIL;
-            before = target.position();
-            moved = ThreadRipperDomain.send(player, target, server);
-            if (moved == null) {
-                player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.domain_failed"), true);
-                return InteractionResult.FAIL;
-            }
-            GUEST_CAST_TICKS.put(player, tick);
-            wear = 5;
-        } else if (!teleportBehind(server, player, target)) {
-            return InteractionResult.FAIL;
-        }
-        finishUse(server, player, moved, before, stack, hand, wear, !guestCast);
+        if (!teleportBehind(server, player, target)) return InteractionResult.FAIL;
+        finishUse(server, player, before, stack, hand, 1);
         return InteractionResult.CONSUME;
     }
 
-    private void finishUse(ServerLevel server, Player player, Entity moved, Vec3 before,
-                           ItemStack stack, InteractionHand hand, int wear, boolean applyCooldown) {
+    private void finishUse(ServerLevel server, Player player, Vec3 before,
+                           ItemStack stack, InteractionHand hand, int wear) {
         server.sendParticles(new RiftParticleOptions(1f, 24), before.x, before.y + 1, before.z, 24, .35, .6, .35, .08);
-        if (moved.level() instanceof ServerLevel arrival)
-            arrival.sendParticles(new RiftParticleOptions(1f, 24), moved.getX(), moved.getY() + 1, moved.getZ(), 24, .35, .6, .35, .08);
-        moved.level().playSound(null, moved.blockPosition(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 1f, 1f);
-        if (applyCooldown) player.getCooldowns().addCooldown(this, Math.max(0, DimensionalDoors.getConfig().getGeneralConfig().threadRipperCooldown));
+        if (player.level() instanceof ServerLevel arrival)
+            arrival.sendParticles(new RiftParticleOptions(1f, 24), player.getX(), player.getY() + 1, player.getZ(), 24, .35, .6, .35, .08);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 1f, 1f);
+        player.getCooldowns().addCooldown(this, Math.max(0, DimensionalDoors.getConfig().getGeneralConfig().threadRipperCooldown));
         stack.hurtAndBreak(wear, player, a -> a.broadcastBreakEvent(hand));
     }
 
