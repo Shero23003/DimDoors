@@ -22,12 +22,12 @@
   {
     "id": "classic/ruins/exit_cube",
     "type": "dimdoors:id",
-    "weight": 2
+    "weight": "2"
   },
   {
     "id": "classic/ruins/exit_ruins_with_hidden_door",
     "type": "dimdoors:id",
-    "weight": 2
+    "weight": "2"
   },
   {
     "id": "classic/ruins/heart_of_disorder",

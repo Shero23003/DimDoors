@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "name": "legacy_dungeon_chest",
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "name": "dimdoors:dungeon_chest"
+        }
+      ]
+    }
+  ]
+}

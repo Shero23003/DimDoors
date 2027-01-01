@@ -69,7 +69,8 @@ public class TemplateUtils {
             table = world.getServer().getLootData().getLootTable(DimensionalDoors.id("dispenser_projectiles"));
         }
         LootParams ctx = new LootParams.Builder(world).withParameter(LootContextParams.ORIGIN, Vec3.atLowerCornerOf(tile.getBlockPos())).create(LootContextParamSets.CHEST);
-        table.fill(inventory, ctx, world.getSeed());
+        // Use a fresh seed for each inventory instead of repeating the world's seed.
+        table.fill(inventory, ctx, world.getRandom().nextLong());
 		if (inventory.isEmpty()) {
 			logger.error(", however Inventory is: empty!");
 		}
