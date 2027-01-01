@@ -48,17 +48,14 @@ public final class ModItems {
 	public static final RegistrySupplier<Item> RIFT_CONFIGURATION_TOOL = registerRegular("rift_configuration_tool", RiftConfigurationToolItem::new);
 
 	public static final RegistrySupplier<Item> RIFT_BLADE = registerRegular("rift_blade", properties -> new RiftBladeItem(properties.durability(100)));
-	public static final RegistrySupplier<Item> THREAD_RIPPER = registerRegular("thread_ripper", properties -> new ThreadRipperItem(properties.durability(250)));
 
-	public static final RegistrySupplier<Item> RIFT_REMOVER = registerRegular("rift_remover", properties -> new RiftRemoverItem(properties.stacksTo(1).durability(120)));
-    public static final RegistrySupplier<Item> RIFT_REMOVER_MK2 = registerRegular("rift_remover_mk2", properties -> new RiftRemoverItem(properties.stacksTo(1).durability(300), true));
+	public static final RegistrySupplier<Item> RIFT_REMOVER = registerRegular("rift_remover", properties -> new RiftRemoverItem(properties.stacksTo(1).durability(100)));
 
 	public static final RegistrySupplier<Item> RIFT_SIGNATURE = registerRegular("rift_signature", properties -> new RiftSignatureItem(properties.stacksTo(1).durability(1),true));
 
 	public static final RegistrySupplier<Item> STABILIZED_RIFT_SIGNATURE = registerRegular("stabilized_rift_signature", properties -> new StabilizedRiftSignatureItem(properties.stacksTo(1).durability(20)));
 
-	public static final RegistrySupplier<Item> RIFT_STABILIZER = registerRegular("rift_stabilizer", properties -> new RiftStabilizerItem(properties.stacksTo(1).durability(8)));
-    public static final RegistrySupplier<Item> RIFT_STABILIZER_MK2 = registerRegular("rift_stabilizer_mk2", properties -> new RiftStabilizerItem(properties.stacksTo(1).durability(32), true));
+	public static final RegistrySupplier<Item> RIFT_STABILIZER = registerRegular("rift_stabilizer", properties -> new RiftStabilizerItem(properties.stacksTo(1).durability(6)));
 
 	public static final RegistrySupplier<Item> RIFT_KEY = registerRegular("rift_key", properties -> new RiftKeyItem(properties.fireResistant().stacksTo(1)));
 

@@ -32,19 +32,6 @@ public class RiftRegistry {
 
 	protected Map<UUID, PlayerRiftPointer> lastPrivatePocketEntrances = new HashMap<>(); // Player UUID -> last rift used to exit pocket
 	protected Map<UUID, PlayerRiftPointer> lastPrivatePocketExits = new HashMap<>(); // Player UUID -> last rift used to enter pocket
-    // Guest returns are keyed by the transported entity, not its owner. They do not alter either player's normal pocket links.
-    private final Map<UUID, ThreadRipperGuestReturn> threadRipperGuestReturns = new HashMap<>();
-
-    public record ThreadRipperGuestReturn(int pocketId, Location origin) {}
-
-    public ThreadRipperGuestReturn getThreadRipperGuestReturn(UUID entity) {
-        return threadRipperGuestReturns.get(entity);
-    }
-
-    public void setThreadRipperGuestReturn(UUID entity, ThreadRipperGuestReturn guestReturn) {
-        if (guestReturn == null) threadRipperGuestReturns.remove(entity);
-        else threadRipperGuestReturns.put(entity, guestReturn);
-    }
 	protected Map<UUID, PlayerRiftPointer> overworldRifts = new HashMap<>(); // Player UUID -> rift used to exit the overworld
 	//I know this is sorta hacky, but overworldRifts can't be set for some reason it doesn't think that the rift location exists.
 	//TODO: Fix this shit so that u can use overworldRifts instead of overworldLocations. NVM this is better cause we can teleport to locations that aren't rifts.
@@ -87,11 +74,6 @@ public class RiftRegistry {
 		riftRegistry.lastPrivatePocketEntrances = riftRegistry.readPlayerRiftPointers(nbt.getList("last_private_pocket_entrances", Tag.TAG_COMPOUND));
 		riftRegistry.lastPrivatePocketExits = riftRegistry.readPlayerRiftPointers(nbt.getList("last_private_pocket_exits", Tag.TAG_COMPOUND));
 		riftRegistry.overworldRifts = riftRegistry.readPlayerRiftPointers(nbt.getList("overworld_rifts", Tag.TAG_COMPOUND));
-        for (Tag entry : nbt.getList("thread_ripper_guest_returns", Tag.TAG_COMPOUND)) {
-            CompoundTag guest = (CompoundTag) entry;
-            riftRegistry.threadRipperGuestReturns.put(guest.getUUID("entity"),
-                    new ThreadRipperGuestReturn(guest.getInt("pocket"), Location.fromNbt(guest.getCompound("origin"))));
-        }
 		return riftRegistry;
 	}
 
@@ -134,15 +116,6 @@ public class RiftRegistry {
 		nbt.put("last_private_pocket_entrances", this.writePlayerRiftPointers(this.lastPrivatePocketEntrances));
 		nbt.put("last_private_pocket_exits", this.writePlayerRiftPointers(this.lastPrivatePocketExits));
 		nbt.put("overworld_rifts", this.writePlayerRiftPointers(this.overworldRifts));
-        ListTag guestReturns = new ListTag();
-        threadRipperGuestReturns.forEach((uuid, guestReturn) -> {
-            CompoundTag guest = new CompoundTag();
-            guest.putUUID("entity", uuid);
-            guest.putInt("pocket", guestReturn.pocketId());
-            guest.put("origin", Location.toNbt(guestReturn.origin()));
-            guestReturns.add(guest);
-        });
-        nbt.put("thread_ripper_guest_returns", guestReturns);
 
 		Pair<ListTag, ListTag> riftsAndPocketsNBT = futureRiftsAndPocketsNBT.join();
 		nbt.put("rifts", riftsAndPocketsNBT.getFirst());

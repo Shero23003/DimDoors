@@ -52,8 +52,6 @@ public abstract class RiftBlockEntity<T extends Block & RiftProvider<?>> extends
 	private int updateTimer;
 	public boolean closing;
 	public boolean stabilized;
-	// Persist return anchors in either detached or temporary-portal form.
-	public boolean escapeAnchor;
 
 	protected boolean riftStateChanged;
 
@@ -72,7 +70,6 @@ public abstract class RiftBlockEntity<T extends Block & RiftProvider<?>> extends
 		this.data = RiftData.fromNbt(nbt.getCompound("data"));
 		this.closing = nbt.getBoolean("closing");
 		this.stabilized = nbt.getBoolean("stablized");
-		this.escapeAnchor = nbt.getBoolean("escapeAnchor");
 		this.size = nbt.getFloat("size");
 		this.updateTimer = nbt.getInt("updateTimer");
 	}
@@ -87,7 +84,6 @@ public abstract class RiftBlockEntity<T extends Block & RiftProvider<?>> extends
 		nbt.put("data", RiftData.toNbt(this.data));
 		nbt.putBoolean("closing", this.closing);
 		nbt.putBoolean("stablized", this.stabilized);
-		nbt.putBoolean("escapeAnchor", this.escapeAnchor);
 		nbt.putFloat("size", this.size);
 		nbt.putInt("updateTimer", this.updateTimer);
 		return nbt;
@@ -283,17 +279,6 @@ public abstract class RiftBlockEntity<T extends Block & RiftProvider<?>> extends
 
 	public RGBA getColor() {
 		return this.data.getColor();
-	}
-
-	/** Move the same rift between its closed and walk-through forms. */
-	public void copyPortalStateFrom(RiftBlockEntity<?> previous) {
-		this.data = previous.data;
-		this.size = previous.size;
-		this.stabilized = previous.stabilized;
-		this.closing = previous.closing;
-		this.escapeAnchor = previous.escapeAnchor;
-		this.updateTimer = previous.updateTimer;
-		this.setChanged();
 	}
 
 	public void setData(RiftData data) {

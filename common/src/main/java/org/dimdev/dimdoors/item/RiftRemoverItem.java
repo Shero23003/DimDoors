@@ -23,7 +23,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.block.entity.DetachedRiftBlockEntity;
-import org.dimdev.dimdoors.block.entity.RiftRules;
 import org.dimdev.dimdoors.block.entity.RiftBlockEntity;
 import org.dimdev.dimdoors.client.ToolTipHelper;
 import org.dimdev.dimdoors.sound.ModSoundEvents;
@@ -36,26 +35,14 @@ public class RiftRemoverItem extends Item {
 	public static final String ID = "rift_remover";
 	public static final ResourceLocation REMOVED_RIFT_LOOT_TABLE = DimensionalDoors.id("removed_rift");
 
-	private final boolean markTwo;
-
-    @Override
-    public boolean isFoil(ItemStack stack) {
-        return markTwo || super.isFoil(stack);
-    }
-
-    public RiftRemoverItem(Item.Properties settings) {
-        this(settings, false);
-    }
-
-    public RiftRemoverItem(Item.Properties settings, boolean markTwo) {
-        super(settings);
-        this.markTwo = markTwo;
-    }
+	public RiftRemoverItem(Item.Properties settings) {
+		super(settings);
+	}
 
 	@Environment(EnvType.CLIENT)
 	@Override
 	public void appendHoverText(ItemStack itemStack, @Nullable Level level, List<Component> list, TooltipFlag tooltipFlag) {
-		ToolTipHelper.processTranslation(list, this.getDescriptionId() + ".info");
+		ToolTipHelper.processTranslation(list, this.getDescription() + ".info");
 	}
 
 	@Override
@@ -74,15 +61,10 @@ public class RiftRemoverItem extends Item {
 		if (RaycastHelper.hitsDetachedRift(hit, world)) {
 			// casting to BlockHitResult is mostly safe since RaycastHelper#hitsDetachedRift already checks hit type
 			DetachedRiftBlockEntity rift = (DetachedRiftBlockEntity) world.getBlockEntity(((BlockHitResult) hit).getBlockPos());
-			if (rift == null) return InteractionResultHolder.fail(stack);
-            if (!RiftRules.canContain(rift.size, DimensionalDoors.getConfig().getGeneralConfig().riftRemoverLimit, markTwo)) {
-                player.displayClientMessage(Component.translatable("tools.rift_too_large"), true);
-                return InteractionResultHolder.fail(stack);
-            }
-            if (!rift.closing) {
+			if (!Objects.requireNonNull(rift).closing) {
 				rift.setClosing(true);
 				world.playSound(null, player.blockPosition(), ModSoundEvents.RIFT_CLOSE.get(), SoundSource.BLOCKS, 0.6f, 1);
-				stack.hurtAndBreak(markTwo ? 8 : 6, player, a -> a.broadcastBreakEvent(hand));
+				stack.hurtAndBreak(10, player, a -> a.broadcastBreakEvent(hand));
 				var pos = ((BlockHitResult) hit).getBlockPos();
 				LootParams ctx = new LootParams.Builder((ServerLevel) world)
 						.withParameter(LootContextParams.BLOCK_STATE, world.getBlockState(pos))

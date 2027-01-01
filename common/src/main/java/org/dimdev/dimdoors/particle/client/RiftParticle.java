@@ -20,7 +20,7 @@ public class RiftParticle extends TextureSheetParticle {
         this.quadSize *= 0.55f;
         this.lifetime = ageSpread - ageSpread / 2 + this.random.nextInt(ageSpread);
 
-        this.setColor(1f, 1f, 1f);
+        this.setColor(color, color, color);
         this.setSpriteFromAge(spriteProvider);
     }
 

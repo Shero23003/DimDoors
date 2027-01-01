@@ -50,13 +50,15 @@ public final class RiftCrackRenderer {
         // Draw the rift
         ArrayList<RiftCurves.Point> points = poly.points;
         for (int i = 0, pointsSize = points.size(); i < pointsSize; i+=3) {
-            renderPoint(vc, model, points.get(i + 0), jCount, offsetX, offsetY, offsetZ, xJitter, yJitter, zJitter, scale, riftRotation, jitters);
-            renderPoint(vc, model, points.get(i + 1), jCount, offsetX, offsetY, offsetZ, xJitter, yJitter, zJitter, scale, riftRotation, jitters);
-            renderPoint(vc, model, points.get(i + 2), jCount, offsetX, offsetY, offsetZ, xJitter, yJitter, zJitter, scale, riftRotation, jitters);
+            RiftCurves.Point p = points.get(i);
+
+            renderPoint(vc, model, points.get(i + 0), jCount, offsetX, offsetY, offsetZ, xJitter, yJitter, zJitter, scale, riftRotation, jitters, false);
+            renderPoint(vc, model, points.get(i + 1), jCount, offsetX, offsetY, offsetZ, xJitter, yJitter, zJitter, scale, riftRotation, jitters, false);
+            renderPoint(vc, model, points.get(i + 2), jCount, offsetX, offsetY, offsetZ, xJitter, yJitter, zJitter, scale, riftRotation, jitters, true);
         }
     }
 
-    public static void renderPoint(VertexConsumer vc, Matrix4f model, RiftCurves.Point p, int jCount, double offsetX, double offsetY, double offsetZ, double xJitter, double yJitter, double zJitter, double scale, double riftRotation, double[] jitters) {
+    public static void renderPoint(VertexConsumer vc, Matrix4f model, RiftCurves.Point p, int jCount, double offsetX, double offsetY, double offsetZ, double xJitter, double yJitter, double zJitter, double scale, double riftRotation, double[] jitters, boolean twice) {
         // Reduces most overlap between triangles inside the rift's center
         int jIndex = Math.abs((p.x + p.y) * (p.x + p.y + 1) / 2 + p.y);
 
@@ -70,7 +72,21 @@ public final class RiftCrackRenderer {
         z *= scale;
 
         vc.vertex(model, (float) (x + xJitter), (float) (y + yJitter), (float) (z + zJitter))
-                .color(1f, 1f, 1f, 1f)
+                .color(0.08f, 0.08f, 0.08f, .3f)
+                .uv(0, 0)
+                .overlayCoords(0)
+                .uv2(0)
+                .normal(0, 0, 0)
                 .endVertex();
+
+        if(twice) {
+            vc.vertex(model, (float) (x + xJitter), (float) (y + yJitter), (float) (z + zJitter))
+                    .color(0.08f, 0.08f, 0.08f, .3f)
+                    .uv(0, 0)
+                    .overlayCoords(0)
+                    .uv2(0)
+                    .normal(0, 0, 0)
+                    .endVertex();
+        }
     }
 }

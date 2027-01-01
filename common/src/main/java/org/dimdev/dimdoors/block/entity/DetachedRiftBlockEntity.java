@@ -29,7 +29,6 @@ import java.util.List;
 public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> {
 
 	private static final int UPDATE_PERIOD = 200; //10 seconds
-	private static final double NATURAL_GROWTH_MULTIPLIER = 0.5;
 
 	private static final RandomSource random = RandomSource.create();
 
@@ -66,12 +65,12 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 
 	public void setClosing(boolean closing) {
 		this.closing = closing;
-		this.syncRift();
+		this.setChanged();
 	}
 
 	public void setStabilized(boolean stabilized) {
 		this.stabilized = stabilized;
-		this.syncRift();
+		this.setChanged();
 	}
 
 	public int getCurveID() {
@@ -127,7 +126,7 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 	}
 	@Override
 	public CompoundTag getUpdateTag() {
-		CompoundTag tag = this.saveWithoutMetadata();
+		CompoundTag tag = super.getUpdateTag();
 		tag.putFloat("size", this.size);
 		tag.putInt("curveID", this.curveID);
 		return tag;
@@ -141,7 +140,7 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 
 	@Override
 	protected void onUpdate(Level level, BlockPos pos) {
-		if(level.isClientSide || closing || stabilized) return;
+		if(level.isClientSide) return;
 
 		if(level.getEntity(spawnedEndermanId) instanceof EnderMan) {
 			return;
@@ -156,7 +155,6 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 							(ServerLevel) level,
 							pos,
 							MobSpawnType.STRUCTURE);
-					if (enderman == null) return;
 					enderman.absMoveTo(pos.getX() + 0.5, pos.getY() - 1, pos.getZ() + 0.5, 5, 6);
 
 					if (random.nextDouble() < DimensionalDoors.getConfig().getGeneralConfig().endermanAggressiveChance) {
@@ -170,30 +168,17 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 		}
 	}
 
-    public void syncRift() {
-        this.setChanged();
-        if (level instanceof ServerLevel server)
-            server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
-    }
+	@Override
+	public void onGrowth(Level level, BlockPos pos) {
+		// Logarithmic growth
+		for (int n = 0; n < 10; n++) {
+			// TODO: growthSize config options
+			size += DimensionalDoors.getConfig().getGeneralConfig().riftGrowthSpeed / (size + 1);
+		}
 
-    @Override
-    public void tick(Level level, BlockPos pos, BlockState state) {
-        super.tick(level, pos, state);
-        if (level instanceof ServerLevel server && !isRemoved() && server.getGameTime() % 20 == 0) {
-            syncRift();
-        }
-    }
 
-    @Override
-    public void onGrowth(Level level, BlockPos pos) {
-        var config = DimensionalDoors.getConfig().getGeneralConfig();
-        if (!(level instanceof ServerLevel server)) return;
-        // Slow natural growth even when an existing configuration still contains the old rate.
-        size = RiftRules.grow(size, config.riftGrowthSpeed * NATURAL_GROWTH_MULTIPLIER, config.riftMaximumSize);
-        if (config.enableRiftCatastrophes) {
-            RiftCatastrophes.tick(server, this);
-        } else if (config.enableRiftDecay) {
-            applySpreadDecay(server, pos);
-        }
-    }
+		if (!level.isClientSide() && DimensionalDoors.getConfig().getGeneralConfig().enableRiftDecay) {
+			applySpreadDecay((ServerLevel) level, pos);
+		}
+	}
 }

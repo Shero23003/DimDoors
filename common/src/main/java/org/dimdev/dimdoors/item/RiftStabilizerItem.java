@@ -15,7 +15,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.block.entity.DetachedRiftBlockEntity;
-import org.dimdev.dimdoors.block.entity.RiftRules;
 import org.dimdev.dimdoors.block.entity.RiftBlockEntity;
 import org.dimdev.dimdoors.sound.ModSoundEvents;
 import org.jetbrains.annotations.Nullable;
@@ -25,21 +24,9 @@ import java.util.List;
 import static org.dimdev.dimdoors.item.RaycastHelper.DETACH;
 
 public class RiftStabilizerItem extends Item {
-	private final boolean markTwo;
-
-    @Override
-    public boolean isFoil(ItemStack stack) {
-        return markTwo || super.isFoil(stack);
-    }
-
-    public RiftStabilizerItem(Item.Properties settings) {
-        this(settings, false);
-    }
-
-    public RiftStabilizerItem(Item.Properties settings, boolean markTwo) {
-        super(settings);
-        this.markTwo = markTwo;
-    }
+	public RiftStabilizerItem(Item.Properties settings) {
+		super(settings);
+	}
 
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level world, Player player, InteractionHand hand) {
@@ -58,16 +45,11 @@ public class RiftStabilizerItem extends Item {
 		}
 
 		if (RaycastHelper.hitsDetachedRift(hit, world)) {
-			DetachedRiftBlockEntity rift = (DetachedRiftBlockEntity) world.getBlockEntity(((net.minecraft.world.phys.BlockHitResult) hit).getBlockPos());
-			if (rift == null) return InteractionResultHolder.fail(stack);
-            if (!RiftRules.canContain(rift.size, DimensionalDoors.getConfig().getGeneralConfig().riftStabilizerLimit, markTwo)) {
-                player.displayClientMessage(Component.translatable("tools.rift_too_large"), true);
-                return InteractionResultHolder.fail(stack);
-            }
-            if (!rift.stabilized && !rift.closing) {
+			DetachedRiftBlockEntity rift = (DetachedRiftBlockEntity) world.getBlockEntity(new BlockPos(new Vec3i((int) hit.getLocation().x, (int) hit.getLocation().y, (int) hit.getLocation().z)));
+			if (!rift.stabilized && !rift.closing) {
 				rift.setStabilized(true);
 				world.playSound(null, player.blockPosition(), ModSoundEvents.RIFT_CLOSE.get(), SoundSource.BLOCKS, 0.6f, 1); // TODO: different sound
-				stack.hurtAndBreak(1, player, a -> a.broadcastBreakEvent(hand));
+				stack.hurtAndBreak(1, player, a -> {});
 				player.displayClientMessage(Component.translatable(this.getDescriptionId() + ".stabilized"), true);
 				return new InteractionResultHolder<>(InteractionResult.SUCCESS, stack);
 			} else {
