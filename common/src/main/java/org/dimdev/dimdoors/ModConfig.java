@@ -114,7 +114,7 @@ public final class ModConfig implements ConfigData {
         @Tooltip public boolean riftPullEntities = true;
         @Tooltip public boolean riftsAffectPocketDimensions = false;
         @Tooltip public int threadRipperCooldown = 40;
-        @Tooltip public double unstableRiftLimboChance = 0.10;
+        @Tooltip public int unstableRiftSearchRadius = 1000;
 		@Tooltip public boolean enableRiftDecay = true;
 		@Tooltip public int depthSpreadFactor = 20;
 		@Tooltip public double endermanSpawnChance = 0.00005;

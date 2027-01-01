@@ -58,11 +58,15 @@ The following controls apply specifically to Thread Ripper.
   normal move costs one durability; pocket escape costs five. The default
   cooldown is two seconds.
 
-Unstable tears have a configurable 10% chance of sending an entrant to Limbo
-(unstableRiftLimboChance, from 0.0 to 1.0). Otherwise they try random safe terrain
-in loaded chunks; if none is found, the transfer fails instead of increasing
-the Limbo chance. Closing a return anchor before its owner leaves the
-pocket can strand the owner in Limbo, consistent with upstream pocket exits.
+Unstable tears independently roll a destination on every crossing: 40% Overworld,
+30% Nether, 15% End, and 15% Limbo. A random safe landing is searched within
+1,000 blocks of the entrant's equivalent coordinates in that dimension (the
+configurable unstableRiftSearchRadius). Nether arrivals use interior terrain,
+not the bedrock roof. The search may load/generate up to eight candidate chunks
+and rejects void, liquid and obstructed landings. If no safe landing is found,
+the transfer fails without rerolling the dimension. Closing a return anchor
+before its owner leaves the pocket can strand the owner in Limbo, consistent
+with upstream pocket exits.
 
 ## Catastrophes and tools
 
@@ -103,7 +107,7 @@ riftRemoverLimit, riftStabilizerLimit,
 riftDevouringSize, riftCriticalSize, riftCatastrophicSize, riftMaximumSize,
 riftSpawnChancePerPair, riftMaxPerChunk, riftBlockEnergy,
 riftBlocksPerSecond, riftMergeRange, riftPullEntities,
-riftsAffectPocketDimensions, threadRipperCooldown, unstableRiftLimboChance, and
+riftsAffectPocketDimensions, threadRipperCooldown, unstableRiftSearchRadius, and
 enableRiftCatastrophes. Keep thresholds in ascending order.
 Disable enableRiftCatastrophes to disable spreading, merging, consumption
 and attraction; ordinary upstream rift growth and decay still operate.
