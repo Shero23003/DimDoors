@@ -39,7 +39,7 @@ public final class RiftGrowth {
         // Spread spatial searches across ticks; each rift acts once per second.
         if (Math.floorMod(world.getGameTime() + center.asLong(), 20) != 0) return;
         var config = DimensionalDoors.getConfig().getGeneralConfig();
-        if (config.enableRiftMerging && rift.size >= Math.max(1, config.riftMergeSize) && mergeable(world, rift)) {
+        if (config.enableRiftMerging && mergeable(world, rift)) {
             DetachedRiftBlockEntity other = findMergeCandidate(world, rift, Math.max(0, Math.min(16, config.riftMergeRadius)));
             if (other != null) {
                 // The larger rift survives at its current position; never invalidate linked destinations.
