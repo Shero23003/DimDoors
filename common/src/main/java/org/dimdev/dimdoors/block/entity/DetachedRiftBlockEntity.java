@@ -22,6 +22,7 @@ import org.dimdev.dimdoors.api.util.TeleportUtil;
 import org.dimdev.dimdoors.block.DetachedRiftBlock;
 import org.dimdev.dimdoors.client.RiftCurves;
 import org.dimdev.dimdoors.world.decay.Decay;
+import org.dimdev.dimdoors.world.ModDimensions;
 import org.dimdev.dimdoors.world.decay.DecaySource;
 
 import java.util.List;
@@ -65,12 +66,12 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 
 	public void setClosing(boolean closing) {
 		this.closing = closing;
-		this.setChanged();
+		syncRift();
 	}
 
 	public void setStabilized(boolean stabilized) {
 		this.stabilized = stabilized;
-		this.setChanged();
+		syncRift();
 	}
 
 	public int getCurveID() {
@@ -126,7 +127,7 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 	}
 	@Override
 	public CompoundTag getUpdateTag() {
-		CompoundTag tag = super.getUpdateTag();
+		CompoundTag tag = this.saveWithoutMetadata();
 		tag.putFloat("size", this.size);
 		tag.putInt("curveID", this.curveID);
 		return tag;
@@ -168,17 +169,33 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 		}
 	}
 
-	@Override
-	public void onGrowth(Level level, BlockPos pos) {
-		// Logarithmic growth
-		for (int n = 0; n < 10; n++) {
-			// TODO: growthSize config options
-			size += DimensionalDoors.getConfig().getGeneralConfig().riftGrowthSpeed / (size + 1);
-		}
+    /** Keep the rendered size and state in sync as a rift grows or shrinks. */
+    public void syncRift() {
+        this.setChanged();
+        if (level instanceof ServerLevel server)
+            server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
+    }
 
+    @Override
+    public void tick(Level level, BlockPos pos, BlockState state) {
+        super.tick(level, pos, state);
+        if (level instanceof ServerLevel server && !isRemoved() && server.getGameTime() % 20 == 0)
+            syncRift();
+    }
 
-		if (!level.isClientSide() && DimensionalDoors.getConfig().getGeneralConfig().enableRiftDecay) {
-			applySpreadDecay((ServerLevel) level, pos);
-		}
-	}
+    @Override
+    public void onGrowth(Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel server) || isRemoved()) return;
+        var config = DimensionalDoors.getConfig().getGeneralConfig();
+        // One gradual, diminishing growth step per tick. Existing config values remain multipliers.
+        double rate = Double.isFinite(config.riftGrowthSpeed) ? Math.max(0, config.riftGrowthSpeed) : 0;
+        double cap = RiftGrowth.maximumSize(config.riftMaximumSize);
+        if (!Float.isFinite(size) || size < 0) size = 0;
+        size = (float)Math.min(cap, size + rate * 0.5 / (size + 1));
+
+        // Keep the vanilla decay mechanic, independently of the new block consumption.
+        if (config.enableRiftDecay) applySpreadDecay(server, pos);
+        if (config.riftsAffectPocketDimensions || !ModDimensions.isPocketDimension(server))
+            RiftGrowth.tick(server, this);
+    }
 }

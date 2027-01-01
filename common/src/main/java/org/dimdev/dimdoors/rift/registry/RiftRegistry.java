@@ -203,6 +203,19 @@ public class RiftRegistry {
 		rift.markDirty();
 	}
 
+    /**
+     * Only unlinked rifts can be safely absorbed. Protect all graph edges,
+     * including private-pocket return pointers, and saved overworld return locations.
+     */
+    public boolean canMergeUnlinked(Location location) {
+        if (overworldLocations.containsValue(location)) return false;
+        Rift rift = locationMap.get(location);
+        if (rift == null) return true;
+        return !(rift instanceof RiftPlaceholder)
+                && graph.incomingEdgesOf(rift).isEmpty()
+                && graph.outgoingEdgesOf(rift).isEmpty();
+    }
+
 	public void removeRift(Location location) {
 		LOGGER.debug("Removing rift at " + location);
 

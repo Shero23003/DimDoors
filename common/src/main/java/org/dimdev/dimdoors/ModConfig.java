@@ -99,6 +99,15 @@ public final class ModConfig implements ConfigData {
 		@Tooltip public boolean riftBoundingBoxInCreative;
 		@Tooltip public double riftCloseSpeed = 0.1;
 		@Tooltip public double riftGrowthSpeed = 1;
+        @Tooltip public float riftMaximumSize = 600;
+        @Tooltip public boolean enableRiftDevouring = true;
+        @Tooltip public float riftDevouringSize = 60;
+        @Tooltip public int riftBlocksPerSecond = 2;
+        @Tooltip public double riftBlockGrowth = 0.5;
+        @Tooltip public boolean enableRiftMerging = true;
+        @Tooltip public int riftMergeRadius = 6;
+        @Tooltip public float riftMergeSize = 60;
+        @Tooltip public boolean riftsAffectPocketDimensions = false;
 		@Tooltip public boolean enableRiftDecay = true;
 		@Tooltip public int depthSpreadFactor = 20;
 		@Tooltip public double endermanSpawnChance = 0.00005;
