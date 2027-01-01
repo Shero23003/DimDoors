@@ -70,6 +70,7 @@ public class ThreadRipperItem extends SwordItem {
         int wear = 1;
 
         if (livingHit) {
+            if (player.isShiftKeyDown()) return InteractionResultHolder.fail(stack);
             LivingEntity target = (LivingEntity)((EntityHitResult)entityHit).getEntity();
             success = teleportBehind(server, player, target);
         } else if (riftHit && world.getBlockEntity(blockHit.getBlockPos()) instanceof DetachedRiftBlockEntity rift) {
