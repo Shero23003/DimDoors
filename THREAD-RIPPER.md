@@ -49,10 +49,8 @@ Rift Blades again; an old blade with more than 100 damage may break on use.
 The following controls apply specifically to Thread Ripper.
 
 * Right click without sneaking while targeting a creature: teleport behind it. If no safe position exists behind it, teleportation fails.
-* Sneak + right click while targeting a creature: no Thread Ripper ability. Existing saved guest return links from older versions still work.
 * Right click while targeting an exposed rift: open a temporary walk-through portal, like the original Rift Blade. Walking through it restores the detached rift; its destination, size, stabilization and return anchor are preserved.
-* Sneak + right click while targeting an exposed rift: no action (does not seal or consume durability).
-* Sneak + right click with neither target: escape to your private pocket
+* Sneak + right click, regardless of the target: escape to your private pocket
   and leave an unstable white rift at your previous position if it is air. Snow, flowers, grass and all other blocks are preserved; if the feet block is occupied, the rift prefers clear air directly above it in the same column, using nearby clear space only as a fallback.
   The existing pocket exit returns to that position if the anchor survives.
   Other players entering that tear do not get access to your pocket.
@@ -115,13 +113,13 @@ and attraction; ordinary upstream rift growth and decay still operate.
 On a disposable world, with both server and client using this fork:
 
 1. Check white exposed crack geometry, core and particles in daylight and darkness. Verify that door portals retain the original blue appearance, and that both swords appear separately.
-2. Target a creature from its front, back, and sides. Verify normal right click always lands behind it and blocked rear landing spots cause the teleport to fail. Sneak-use on a mob or another player must not send either entity into a domain. Existing guest return links should still work after saving and restarting.
+2. Target a creature from its front, back, and sides. Verify normal right click always lands behind it and blocked rear landing spots cause the teleport to fail. Sneak-use while aiming at a mob, another player, a chest, a block or an exposed rift must send only the wielder into their own domain. Existing guest return links should still work after saving and restarting.
 3. Retreat to a pocket; verify that the return door works and another
    player cannot enter the owner's pocket through the unstable tear.
 4. Set smaller thresholds temporarily and observe block consumption,
    nearby rift formation, merger, and critical entity attraction.
 5. Verify stable and closing rifts do not perform those actions.
-6. Verify Thread Ripper opens exposed rifts as temporary walk-through portals and sneak-use on a rift does nothing. Test exact containment thresholds for all four containment tools, save/restart
+6. Verify Thread Ripper opens exposed rifts as temporary walk-through portals and sneak-use on a rift escapes into the wielder's domain without opening or sealing the targeted rift. Test exact containment thresholds for all four containment tools, save/restart
    the world, and verify rift size and stabilized/closing state persist.
 7. Verify that Mk. II upgrades craft and the old item IDs are preserved.
 8. Restore the normal configuration and monitor tick times before

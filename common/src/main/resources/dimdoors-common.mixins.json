@@ -37,6 +37,7 @@
     "client.ClientPlayerInteractionManagerMixin",
     "client.ExtendedClientPlayNetworkHandlerMixin",
     "client.InGameHudMixin",
+    "client.ThreadRipperUseMixin",
     "client.PostProcessShaderMixin",
     "client.WorldRendererMixin",
     "client.accessor.DimensionSpecialEffectsMixin",

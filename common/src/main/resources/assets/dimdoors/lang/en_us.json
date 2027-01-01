@@ -197,7 +197,7 @@
   "block.dimdoors.gold_dimensional_door.info1": "but shinier",
   "block.dimdoors.quartz_dimensional_door.info": "Creates a pathway to your personal pocket.",
   "item.dimdoors.thread_ripper.info0": "Right-click: open rifts or teleport behind targets (without sneaking).",
-  "item.dimdoors.thread_ripper.info1": "Sneak-use with no target: escape into your private pocket.",
+  "item.dimdoors.thread_ripper.info1": "Sneak + right-click: escape into your private pocket, regardless of target.",
   "item.dimdoors.rift_remover.info0": "Seals minor, unstable and devouring rifts.",
 
 

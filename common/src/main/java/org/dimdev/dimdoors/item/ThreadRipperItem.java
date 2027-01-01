@@ -13,6 +13,7 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -61,6 +62,8 @@ public class ThreadRipperItem extends SwordItem {
         if (player.getCooldowns().isOnCooldown(this)) return InteractionResultHolder.fail(stack);
         if (world.isClientSide) return InteractionResultHolder.success(stack);
         if (!(world instanceof ServerLevel server)) return InteractionResultHolder.fail(stack);
+        // Sneaking is an unconditional self-escape, before any target is checked.
+        if (player.isShiftKeyDown()) return escapeToDomain(server, player, hand, stack);
 
         // Both targets are raycast server-side. Solid blocks stop combat teleportation.
         BlockHitResult blockHit = RaycastHelper.findDetachRift(player, RaycastHelper.DETACH);
@@ -71,50 +74,60 @@ public class ThreadRipperItem extends SwordItem {
                 || entityHit.getLocation().distanceToSqr(player.getEyePosition()) < blockHit.getLocation().distanceToSqr(player.getEyePosition()));
         Vec3 before = player.position();
         boolean success = false;
-        int wear = 1;
-
         if (livingHit) {
             LivingEntity target = (LivingEntity)((EntityHitResult)entityHit).getEntity();
             return new InteractionResultHolder<>(interactLivingEntity(stack, player, target, hand), stack);
         } else if (riftHit && world.getBlockEntity(blockHit.getBlockPos()) instanceof DetachedRiftBlockEntity rift) {
             // Open a walk-through portal, like the original Rift Blade; never seal it.
-            if (rift.closing || player.isShiftKeyDown()) return InteractionResultHolder.fail(stack);
+            if (rift.closing) return InteractionResultHolder.fail(stack);
             var facing = blockHit.getDirection().getOpposite();
             if (!facing.getAxis().isHorizontal()) facing = player.getDirection().getOpposite();
             success = DimensionalPortalBlock.openRift(server, blockHit.getBlockPos(), rift, facing);
-        } else if (player.isShiftKeyDown()) {
-            if (ModDimensions.isPrivatePocketDimension(world)) {
-                player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.in_pocket"), true);
-                return InteractionResultHolder.fail(stack);
-            }
-            // Use the mod's existing private pocket generator and return registry.
-            DetachedRiftBlockEntity rift = createEscapeAnchor(server, player);
-            if (rift == null) {
-                player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.no_space"), true);
-                return InteractionResultHolder.fail(stack);
-            }
-            rift.escapeAnchor = true;
-            rift.setDestination(PrivatePocketTarget.INSTANCE);
-            success = rift.teleport(player);
-            // A transfer that changed the player's dimension has already succeeded.
-            if (!success && player.level() != server && ModDimensions.isPrivatePocketDimension(player.level())) success = true;
-            if (success) {
-                // The tear itself never grants anyone access to this player's pocket.
-                rift.setDestination(new UnstableTarget());
-                rift.size = 15;
-                rift.syncRift();
-                wear = 5;
-            } else {
-                rift.unregister();
-                server.removeBlock(rift.getBlockPos(), false);
-            }
         }
 
         if (!success) {
             player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.rift_miss"), true);
             return InteractionResultHolder.fail(stack);
         }
-        finishUse(server, player, before, stack, hand, wear);
+        finishUse(server, player, before, stack, hand, 1);
+        return InteractionResultHolder.success(stack);
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player != null && player.isShiftKeyDown())
+            return use(context.getLevel(), player, context.getHand()).getResult();
+        return super.useOn(context);
+    }
+
+    private InteractionResultHolder<ItemStack> escapeToDomain(ServerLevel server, Player player,
+                                                              InteractionHand hand, ItemStack stack) {
+        if (ModDimensions.isPrivatePocketDimension(server)) {
+            player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.in_pocket"), true);
+            return InteractionResultHolder.fail(stack);
+        }
+        Vec3 before = player.position();
+        DetachedRiftBlockEntity rift = createEscapeAnchor(server, player);
+        if (rift == null) {
+            player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.no_space"), true);
+            return InteractionResultHolder.fail(stack);
+        }
+        rift.escapeAnchor = true;
+        rift.setDestination(PrivatePocketTarget.INSTANCE);
+        boolean success = rift.teleport(player);
+        if (!success && player.level() != server && ModDimensions.isPrivatePocketDimension(player.level())) success = true;
+        if (!success) {
+            rift.unregister();
+            server.removeBlock(rift.getBlockPos(), false);
+            player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.rift_miss"), true);
+            return InteractionResultHolder.fail(stack);
+        }
+        // Others cannot enter this player's private pocket through the tear.
+        rift.setDestination(new UnstableTarget());
+        rift.size = 15;
+        rift.syncRift();
+        finishUse(server, player, before, stack, hand, 5);
         return InteractionResultHolder.success(stack);
     }
 
@@ -172,7 +185,9 @@ public class ThreadRipperItem extends SwordItem {
     // Minecraft dispatches a direct mob interaction separately from Item.use (air use).
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
-        if (player.isShiftKeyDown() || player.getCooldowns().isOnCooldown(this)
+        // Fallback for direct entity interaction packets.
+        if (player.isShiftKeyDown()) return use(player.level(), player, hand).getResult();
+        if (player.getCooldowns().isOnCooldown(this)
                 || !target.isAlive() || target.isSpectator() || target == player)
             return InteractionResult.FAIL;
         if (player.level().isClientSide) return InteractionResult.SUCCESS;
