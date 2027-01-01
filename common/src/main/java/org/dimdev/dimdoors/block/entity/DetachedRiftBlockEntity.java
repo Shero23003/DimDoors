@@ -35,7 +35,6 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 	public int spawnedEndermanId = 0;
 	public float riftYaw;
 	public int curveID = 0;
-    public boolean escapeAnchor = false;
 
 	private boolean unregisterDisabled = false;
 
@@ -83,7 +82,6 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 		super.serialize(nbt);
 		nbt.putInt("spawnedEnderManId", this.spawnedEndermanId);
 		nbt.putInt("curveID", this.curveID);
-        nbt.putBoolean("escapeAnchor", escapeAnchor);
 		return nbt;
 	}
 
@@ -92,7 +90,6 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 		super.deserialize(nbt);
 		this.spawnedEndermanId = nbt.getInt("spawnedEnderManId");
 		this.curveID = nbt.getInt("curveID");
-        this.escapeAnchor = nbt.getBoolean("escapeAnchor");
 	}
 
 	@Override

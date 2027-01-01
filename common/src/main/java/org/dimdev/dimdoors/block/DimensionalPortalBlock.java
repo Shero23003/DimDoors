@@ -45,25 +45,55 @@ public class DimensionalPortalBlock extends WaterLoggableBlockWithEntity impleme
 		return RenderShape.ENTITYBLOCK_ANIMATED;
 	}
 
+	/** Open an existing detached rift without replacing its destination or registry entry. */
+	public static boolean openRift(Level world, BlockPos pos, DetachedRiftBlockEntity rift, Direction facing) {
+		if (world.isClientSide || rift.closing || rift.isRemoved()) return false;
+		BlockState old = world.getBlockState(pos);
+		if (!old.is(ModBlocks.DETACHED_RIFT.get())) return false;
+		if (!facing.getAxis().isHorizontal()) facing = Direction.NORTH;
+		rift.setUnregisterDisabled(true);
+		try {
+			if (!world.setBlockAndUpdate(pos, ModBlocks.DIMENSIONAL_PORTAL.get().defaultBlockState()
+					.setValue(FACING, facing).setValue(WATERLOGGED, old.getValue(WATERLOGGED)))) return false;
+			if (!(world.getBlockEntity(pos) instanceof EntranceRiftBlockEntity portal)) return false;
+			portal.copyPortalStateFrom(rift);
+			if (!portal.isRegistered()) portal.register();
+			portal.updateType();
+			portal.updateProperties();
+			portal.setChanged();
+			world.sendBlockUpdated(pos, portal.getBlockState(), portal.getBlockState(), Block.UPDATE_CLIENTS);
+			return true;
+		} finally {
+			rift.setUnregisterDisabled(false);
+		}
+	}
+
+	/** After traversal, restore the detached rift, including active return anchors. */
+	@Nullable
+	public static DetachedRiftBlockEntity closeToRift(Level world, BlockPos pos, EntranceRiftBlockEntity portal) {
+		if (world.isClientSide || !world.getBlockState(pos).is(ModBlocks.DIMENSIONAL_PORTAL.get())) return null;
+		BlockState old = world.getBlockState(pos);
+		if (!world.setBlockAndUpdate(pos, ModBlocks.DETACHED_RIFT.get().defaultBlockState()
+				.setValue(WATERLOGGED, old.getValue(WATERLOGGED)))) return null;
+		if (!(world.getBlockEntity(pos) instanceof DetachedRiftBlockEntity rift)) return null;
+		rift.copyPortalStateFrom(portal);
+		if (!rift.isRegistered()) rift.register();
+		rift.updateType();
+		rift.updateProperties();
+		rift.syncRift();
+		return rift;
+	}
+
 	@Override
 	public void entityInside(BlockState state, Level world, BlockPos pos, Entity entity) {
 		if (world.isClientSide) {
 			return;
 		}
 
-		this.getRift(world, pos, state).teleport(entity);
-
-		EntranceRiftBlockEntity rift = this.getRift(world, pos, state);
-
-		world.setBlockAndUpdate(pos, ModBlocks.DETACHED_RIFT.get().defaultBlockState());
-		((DetachedRiftBlockEntity) world.getBlockEntity(pos)).setData(rift.getData());
-
-		/*
-		New plan, we use players spawn points as the exit points from limbo, this code will no longer be used.
-		DimensionalRegistry.getRiftRegistry().setOverworldRift(entity.getUuid(), new Location((ServerWorld) world, pos));
-		LOGGER.log(Level.INFO, "Set overworld rift location");
-
-		 */
+		if (!(world.getBlockEntity(pos) instanceof EntranceRiftBlockEntity portal)) return;
+		portal.teleport(entity);
+		// Match the original one-use portal: restore after an attempted crossing.
+		if (world.getBlockEntity(pos) == portal) closeToRift(world, pos, portal);
 
 	}
 
@@ -94,7 +124,7 @@ public class DimensionalPortalBlock extends WaterLoggableBlockWithEntity impleme
 
 	@Override
 	public void onPlace(BlockState state, Level world, BlockPos pos, BlockState oldState, boolean notify) {
-		if (world.isClientSide) return;
+		if (world.isClientSide || oldState.is(ModBlocks.DETACHED_RIFT.get())) return;
 		((EntranceRiftBlockEntity) world.getBlockEntity(pos)).setPortalDestination((ServerLevel) world);
 	}
 

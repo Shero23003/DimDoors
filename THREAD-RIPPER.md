@@ -50,7 +50,7 @@ The following controls apply specifically to Thread Ripper.
 
 * Right click without sneaking while targeting a creature: teleport behind it. If no safe position exists behind it, teleportation fails.
 * Sneak + right click while targeting a creature: send it into your own private pocket (the wielder stays outside). Uses five durability on success. The target's own private-pocket links are unchanged; its return location is saved separately and the domain's exit returns it to a safe spot near where it left.
-* Right click while targeting an exposed rift: traverse it.
+* Right click while targeting an exposed rift: open a temporary walk-through portal, like the original Rift Blade. Walking through it restores the detached rift; its destination, size, stabilization and return anchor are preserved.
 * Sneak + right click while targeting an exposed rift: no action (does not seal or consume durability).
 * Sneak + right click with neither target: escape to your private pocket
   and leave an unstable white rift at your previous position if it is air. Snow, flowers, grass and all other blocks are preserved; if the feet block is occupied, the rift prefers clear air directly above it in the same column, using nearby clear space only as a fallback.
@@ -121,7 +121,7 @@ On a disposable world, with both server and client using this fork:
 4. Set smaller thresholds temporarily and observe block consumption,
    nearby rift formation, merger, and critical entity attraction.
 5. Verify stable and closing rifts do not perform those actions.
-6. Verify Thread Ripper traverses exposed rifts normally and sneak-use on a rift does nothing. Test exact containment thresholds for all four containment tools, save/restart
+6. Verify Thread Ripper opens exposed rifts as temporary walk-through portals and sneak-use on a rift does nothing. Test exact containment thresholds for all four containment tools, save/restart
    the world, and verify rift size and stabilized/closing state persist.
 7. Verify that Mk. II upgrades craft and the old item IDs are preserved.
 8. Restore the normal configuration and monitor tick times before

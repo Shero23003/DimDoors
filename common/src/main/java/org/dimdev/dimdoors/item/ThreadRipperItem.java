@@ -22,6 +22,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.DimensionalDoors;
+import org.dimdev.dimdoors.block.DimensionalPortalBlock;
 import org.dimdev.dimdoors.block.entity.DetachedRiftBlockEntity;
 import org.dimdev.dimdoors.block.entity.RiftCatastrophes;
 import org.dimdev.dimdoors.client.ToolTipHelper;
@@ -83,9 +84,11 @@ public class ThreadRipperItem extends SwordItem {
             LivingEntity target = (LivingEntity)((EntityHitResult)entityHit).getEntity();
             return new InteractionResultHolder<>(interactLivingEntity(stack, player, target, hand), stack);
         } else if (riftHit && world.getBlockEntity(blockHit.getBlockPos()) instanceof DetachedRiftBlockEntity rift) {
-            // Thread Ripper can traverse rifts but never seal them.
+            // Open a walk-through portal, like the original Rift Blade; never seal it.
             if (rift.closing || player.isShiftKeyDown()) return InteractionResultHolder.fail(stack);
-            success = rift.teleport(player);
+            var facing = blockHit.getDirection().getOpposite();
+            if (!facing.getAxis().isHorizontal()) facing = player.getDirection().getOpposite();
+            success = DimensionalPortalBlock.openRift(server, blockHit.getBlockPos(), rift, facing);
         } else if (player.isShiftKeyDown()) {
             if (ModDimensions.isPrivatePocketDimension(world)) {
                 player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.in_pocket"), true);
