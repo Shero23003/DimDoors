@@ -9,6 +9,7 @@ import net.minecraft.world.level.Level;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.mixin.accessor.EntityAccessor;
 import org.dimdev.dimdoors.world.ModDimensions;
+import org.dimdev.dimdoors.world.level.registry.DimensionalRegistry;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -42,7 +43,28 @@ public abstract class PlayerEntityMixin extends LivingEntity {
 
 	@Unique
 	protected void doOnDeathStuff(DamageSource source, CallbackInfo ci) {
-		if (ModDimensions.isPocketDimension(this.level()) || DimensionalDoors.getConfig().getLimboConfig().shouldUseLimbo(this.level().dimension())) {
+		// Pocket ownership and the server's Limbo configuration are authoritative.
+		if (this.level().isClientSide()) {
+			return;
+		}
+
+		var limboConfig = DimensionalDoors.getConfig().getLimboConfig();
+		boolean sendToLimbo;
+		if (ModDimensions.isLimboDimension(this.level())) {
+			sendToLimbo = limboConfig.hardcoreLimbo;
+		} else if (ModDimensions.PERSONAL.equals(this.level().dimension())) {
+			var ownPocket = DimensionalRegistry.getPrivateRegistry().getPrivatePocket(this.getUUID());
+			var currentPocket = DimensionalRegistry.getPocketDirectory(this.level().dimension()).getPocketAt(this.blockPosition());
+			// The directory resolves a pocket's entire allocated grid, including reference cells.
+			// Only the registered owner of this specific pocket gets normal respawning.
+			sendToLimbo = ownPocket == null || currentPocket == null
+					|| ownPocket.getId() != currentPocket.getId()
+					|| !ownPocket.getWorld().equals(currentPocket.getWorld());
+		} else {
+			sendToLimbo = ModDimensions.isPocketDimension(this.level()) || limboConfig.shouldUseLimbo(this.level().dimension());
+		}
+
+		if (sendToLimbo) {
 			((EntityAccessor) this).setRemovalReason(null);
 			this.dead = false;
 			this.setHealth(this.getMaxHealth());
