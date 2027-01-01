@@ -1,8 +1,10 @@
 package org.dimdev.dimdoors.mixin;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Rotations;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.ServerRecipeBook;
 import net.minecraft.stats.Stat;
@@ -13,11 +15,13 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.api.util.TeleportUtil;
 import org.dimdev.dimdoors.block.UnravelledFabricBlock;
 import org.dimdev.dimdoors.criteria.ModCriteria;
 import org.dimdev.dimdoors.entity.limbo.LimboEntranceSource;
 import org.dimdev.dimdoors.entity.stat.ModStats;
+import org.dimdev.dimdoors.mixin.accessor.EntityAccessor;
 import org.dimdev.dimdoors.world.ModDimensions;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -133,6 +137,19 @@ public abstract class ServerPlayerEntityMixin extends PlayerEntityMixin {
 	@Inject(method = "die", at = @At("HEAD"), cancellable = true)
 	public void checkDeathServer(DamageSource source, CallbackInfo ci) {
 		this.doOnDeathStuff(source, ci);
+
+		// The shared death handler leaves only the registered owner uncancelled
+		// in the personal dimension. Rescue that owner at their own spawn point.
+		if (!ci.isCancelled() && ModDimensions.PERSONAL.equals(this.level().dimension())) {
+			((EntityAccessor) this).setRemovalReason(null);
+			this.dead = false;
+			this.setHealth(this.getMaxHealth());
+			ci.cancel();
+			this.awardStat(ModStats.DEATHS_IN_POCKETS);
+			dimdoors$returnToRespawn((ServerPlayer) (Object) this);
+			return;
+		}
+
 		if (ci.isCancelled()) {
 			if (ModDimensions.isPocketDimension(this.level())) {
 				this.awardStat(ModStats.DEATHS_IN_POCKETS);
@@ -142,6 +159,37 @@ public abstract class ServerPlayerEntityMixin extends PlayerEntityMixin {
 			//noinspection ConstantConditions
 			LimboEntranceSource.ofDamageSource(source).broadcast((Player) (Object) this, this.getServer());
 		}
+	}
+
+	@Unique
+	private static void dimdoors$returnToRespawn(ServerPlayer player) {
+		var server = player.getServer();
+		ServerLevel world = server.getLevel(player.getRespawnDimension());
+		BlockPos savedPos = player.getRespawnPosition();
+		float yaw = player.getRespawnAngle();
+		Vec3 spawn = null;
+
+		if (world != null && savedPos != null) {
+			// alive=true: the player never actually died, so do not consume anchor charges.
+			spawn = Player.findRespawnPositionAndUseSpawnBlock(world, savedPos, yaw,
+					player.isRespawnForced(), true).orElse(null);
+		}
+
+		if (spawn == null) {
+			world = server.overworld();
+			yaw = world.getSharedSpawnAngle();
+			spawn = Vec3.atBottomCenterOf(world.getSharedSpawnPos());
+			// Like normal respawning, move upward if blocks occupy the world spawn.
+			while (spawn.y < world.getMaxBuildHeight()
+					&& !world.noCollision(player, player.getBoundingBox().move(spawn.subtract(player.position())))) {
+				spawn = spawn.add(0, 1, 0);
+			}
+		}
+
+		player.clearFire();
+		player.fallDistance = 0;
+		TeleportUtil.teleport(player, world, spawn, new Rotations(0, yaw, 0), Vec3.ZERO);
+		player.fallDistance = 0;
 	}
 
 	@Inject(method = "setRespawnPosition", at = @At("TAIL"))
