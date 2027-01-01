@@ -22,6 +22,20 @@ public final class RiftGrowth {
         return Float.isFinite(configured) ? Math.max(1, configured) : 600;
     }
 
+    /** The configured radius is the baseline for small rifts. */
+    static int mergeRadius(float size, int baseRadius) {
+        if (baseRadius <= 0) return 0;
+        double growth = Math.floor(Math.max(0, size) / 60.0) * 2;
+        return (int)Math.min(32, baseRadius + growth);
+    }
+
+    /** Each threshold's worth of size adds another base consumption budget. */
+    static int consumptionBudget(float size, float threshold, int baseBudget) {
+        if (baseBudget <= 0 || size < threshold) return 0;
+        double multiplier = Math.max(1, Math.floor(size / (double)threshold));
+        return (int)Math.min(32, baseBudget * multiplier);
+    }
+
     private static boolean active(DetachedRiftBlockEntity rift) {
         return !rift.isRemoved() && !rift.closing && !rift.stabilized;
     }
@@ -40,7 +54,7 @@ public final class RiftGrowth {
         if (Math.floorMod(world.getGameTime() + center.asLong(), 20) != 0) return;
         var config = DimensionalDoors.getConfig().getGeneralConfig();
         if (config.enableRiftMerging && mergeable(world, rift)) {
-            DetachedRiftBlockEntity other = findMergeCandidate(world, rift, Math.max(0, Math.min(16, config.riftMergeRadius)));
+            DetachedRiftBlockEntity other = findMergeCandidate(world, rift, mergeRadius(rift.size, config.riftMergeRadius));
             if (other != null) {
                 // The larger rift survives at its current position; never invalidate linked destinations.
                 boolean unstable = rift.getDestination() instanceof UnstableTarget || other.getDestination() instanceof UnstableTarget;
@@ -54,9 +68,10 @@ public final class RiftGrowth {
                 }
             }
         }
-        if (!config.enableRiftDevouring || !config.enableRiftDecay || rift.size < Math.max(1, config.riftDevouringSize)) return;
-        int radius = Math.max(2, Math.min(8, 2 + (int)((rift.size - Math.max(1, config.riftDevouringSize)) / 60)));
-        int budget = Math.max(0, Math.min(16, config.riftBlocksPerSecond));
+        float threshold = Float.isFinite(config.riftDevouringSize) ? Math.max(1, config.riftDevouringSize) : 60;
+        if (!config.enableRiftDevouring || !config.enableRiftDecay || rift.size < threshold) return;
+        int radius = Math.max(2, Math.min(8, 2 + (int)((rift.size - threshold) / 60)));
+        int budget = consumptionBudget(rift.size, threshold, config.riftBlocksPerSecond);
         double energy = Double.isFinite(config.riftBlockGrowth) ? Math.max(0, config.riftBlockGrowth) : 0;
         int consumed = 0;
         for (int attempt = 0; attempt < budget * 12 && consumed < budget; attempt++) {
