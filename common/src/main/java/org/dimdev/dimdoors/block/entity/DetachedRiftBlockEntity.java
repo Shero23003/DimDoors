@@ -29,6 +29,7 @@ import java.util.List;
 public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> {
 
 	private static final int UPDATE_PERIOD = 200; //10 seconds
+	private static final double NATURAL_GROWTH_MULTIPLIER = 0.2;
 
 	private static final RandomSource random = RandomSource.create();
 
@@ -187,7 +188,8 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
     public void onGrowth(Level level, BlockPos pos) {
         var config = DimensionalDoors.getConfig().getGeneralConfig();
         if (!(level instanceof ServerLevel server)) return;
-        size = RiftRules.grow(size, config.riftGrowthSpeed, config.riftMaximumSize);
+        // Slow natural growth even when an existing configuration still contains the old rate.
+        size = RiftRules.grow(size, config.riftGrowthSpeed * NATURAL_GROWTH_MULTIPLIER, config.riftMaximumSize);
         if (config.enableRiftCatastrophes) {
             RiftCatastrophes.tick(server, this);
         } else if (config.enableRiftDecay) {

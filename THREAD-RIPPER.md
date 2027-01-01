@@ -98,6 +98,8 @@ Their number and size increase the probability of spontaneous new rifts,
 with one spawn attempt per chunk per second. Nearby unstable/unlinked
 rifts may merge when at least one is devouring. Linked rifts and active
 private-pocket return anchors are not merged, to avoid destroying links.
+Natural rift growth runs at one fifth of the former rate (including existing saves).
+The riftGrowthSpeed setting remains a multiplier; 1 is the new baseline.
 Devouring rifts destroy breakable blocks without drops, feeding their growth.
 Critical rifts also pull nearby non-creative, non-spectator entities.
 There is no entity-consumption mechanic. Pocket dimensions are protected
