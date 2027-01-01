@@ -97,6 +97,11 @@ public class EntranceRiftBlockEntity extends RiftBlockEntity<DimensionalDoorBloc
 
 	@Override
 	public boolean receiveEntity(Entity entity, Vec3 relativePos, Rotations relativeAngle, Vec3 relativeVelocity, Location location) {
+		return receiveEntityAndGet(entity, relativePos, relativeAngle, relativeVelocity) != null;
+	}
+
+	/** Return the actual post-teleport entity; dimension changes can replace mobs. */
+	public Entity receiveEntityAndGet(Entity entity, Vec3 relativePos, Rotations relativeAngle, Vec3 relativeVelocity) {
 		BlockState state = this.getLevel().getBlockState(this.getBlockPos());
 		Block block = state.getBlock();
 		Vec3 targetPos = Vec3.atCenterOf(this.getBlockPos()).add(Vec3.atLowerCornerOf(this.getOrientation().getOpposite().getNormal()).scale(DimensionalDoors.getConfig().getGeneralConfig().teleportOffset + 0.01/* slight offset to prevent issues due to mathematical inaccuracies*/));
@@ -135,9 +140,7 @@ public class EntranceRiftBlockEntity extends RiftBlockEntity<DimensionalDoorBloc
 
 		targetPos= targetPos.add((double) direction.getNormal().getX() /2, (double) direction.getNormal().getY() /2, (double) direction.getNormal().getZ() /2);
 
-		TeleportUtil.teleport(entity, this.level, targetPos, relativeAngle, relativeVelocity);
-
-		return true;
+		return TeleportUtil.teleport(entity, this.level, targetPos, relativeAngle, relativeVelocity);
 	}
 
 	public Direction getOrientation() {

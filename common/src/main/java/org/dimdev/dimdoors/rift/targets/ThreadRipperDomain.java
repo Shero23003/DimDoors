@@ -15,6 +15,7 @@ import org.dimdev.dimdoors.api.rift.target.EntityTarget;
 import org.dimdev.dimdoors.api.util.EntityUtils;
 import org.dimdev.dimdoors.api.util.Location;
 import org.dimdev.dimdoors.api.util.TeleportUtil;
+import org.dimdev.dimdoors.block.entity.EntranceRiftBlockEntity;
 import org.dimdev.dimdoors.pockets.PocketGenerator;
 import org.dimdev.dimdoors.rift.registry.RiftRegistry;
 import org.dimdev.dimdoors.world.ModDimensions;
@@ -77,12 +78,23 @@ public final class ThreadRipperDomain {
             Vec3 before = target.position();
             Entity moved;
             try {
-                boolean accepted = portal.receiveEntity(target, Vec3.ZERO,
-                        new Rotations(target.getXRot(), target.getYRot(), 0), Vec3.ZERO, null);
-                moved = target.level() == destination && !target.isRemoved() ? target : destination.getEntity(guest);
-                if (moved == null || (source == destination && moved.position().equals(before))) {
+                Rotations angle = new Rotations(target.getXRot(), target.getYRot(), 0);
+                if (portal instanceof EntranceRiftBlockEntity door) {
+                    // The returned entity is authoritative, even before the destination's
+                    // UUID index is populated. Forge/Fabric can create a replacement mob.
+                    moved = door.receiveEntityAndGet(target, Vec3.ZERO, angle, Vec3.ZERO);
+                } else {
+                    boolean accepted = portal.receiveEntity(target, Vec3.ZERO, angle, Vec3.ZERO, null);
+                    moved = target.level() == destination && !target.isRemoved() ? target : destination.getEntity(guest);
+                    if (!accepted && moved == null) {
+                        registry.setThreadRipperGuestReturn(guest, previous);
+                        return null;
+                    }
+                }
+                if (moved == null || moved.level() != destination
+                        || (source == destination && moved.position().equals(before))) {
                     registry.setThreadRipperGuestReturn(guest, previous);
-                    LOGGER.warn("Thread Ripper: domain entrance did not move guest {} (accepted={})", guest, accepted);
+                    LOGGER.warn("Thread Ripper: no confirmed guest transfer for {}", guest);
                     return null;
                 }
             } catch (RuntimeException ex) {
@@ -90,19 +102,23 @@ public final class ThreadRipperDomain {
                 LOGGER.error("Thread Ripper guest teleport failed", ex);
                 return null;
             }
-            if (moved == null || moved.level() != destination) {
-                registry.setThreadRipperGuestReturn(guest, previous);
-                LOGGER.warn("Thread Ripper: no guest entity found in the destination after transfer");
-                return null;
-            }
-            // The real door provides the normal arrival position. If it is obstructed,
-            // prefer an available nearby landing inside the registered domain.
-            if (!pocket.isInBounds(moved.blockPosition()) || !destination.noCollision(moved, moved.getBoundingBox())) {
-                Vec3 safe = safeLanding(destination, entrance.pos, moved, pocket);
-                if (safe != null) {
-                    Entity adjusted = move(moved, destination, safe);
-                    if (adjusted != null) moved = adjusted;
+            // Arrival has succeeded. Optional positioning must never turn that into
+            // a failed cast or erase the saved return location.
+            try {
+                if (!moved.getUUID().equals(guest)) {
+                    registry.setThreadRipperGuestReturn(moved.getUUID(),
+                            new RiftRegistry.ThreadRipperGuestReturn(pocket.getId(), origin));
+                    registry.setThreadRipperGuestReturn(guest, previous);
                 }
+                if (!pocket.isInBounds(moved.blockPosition()) || !destination.noCollision(moved, moved.getBoundingBox())) {
+                    Vec3 safe = safeLanding(destination, entrance.pos, moved, pocket);
+                    if (safe != null) {
+                        Entity adjusted = move(moved, destination, safe);
+                        if (adjusted != null) moved = adjusted;
+                    }
+                }
+            } catch (RuntimeException ex) {
+                LOGGER.warn("Thread Ripper: optional guest arrival adjustment failed after a successful transfer", ex);
             }
             moved.fallDistance = 0;
             return moved;

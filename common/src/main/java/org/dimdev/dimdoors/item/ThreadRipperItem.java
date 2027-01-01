@@ -32,9 +32,14 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 public class ThreadRipperItem extends SwordItem {
     public static final String ID = "thread_ripper";
+    // Guest casts have their own server-side cooldown so the caster can follow
+    // through a self-escape immediately, without enabling repeated guest spam.
+    private static final Map<Player, Long> GUEST_CAST_TICKS = new WeakHashMap<>();
 
     public ThreadRipperItem(Item.Properties settings) {
         super(Tiers.DIAMOND, 4, -2.4F, settings);
@@ -85,7 +90,7 @@ public class ThreadRipperItem extends SwordItem {
                 return InteractionResultHolder.fail(stack);
             }
             // Use the mod's existing private pocket generator and return registry.
-            DetachedRiftBlockEntity rift = RiftCatastrophes.create(server, player.blockPosition());
+            DetachedRiftBlockEntity rift = createEscapeAnchor(server, player);
             if (rift == null) {
                 player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.no_space"), true);
                 return InteractionResultHolder.fail(stack);
@@ -93,6 +98,8 @@ public class ThreadRipperItem extends SwordItem {
             rift.escapeAnchor = true;
             rift.setDestination(PrivatePocketTarget.INSTANCE);
             success = rift.teleport(player);
+            // A transfer that changed the player's dimension has already succeeded.
+            if (!success && player.level() != server && ModDimensions.isPrivatePocketDimension(player.level())) success = true;
             if (success) {
                 // The tear itself never grants anyone access to this player's pocket.
                 rift.setDestination(new UnstableTarget());
@@ -109,8 +116,37 @@ public class ThreadRipperItem extends SwordItem {
             player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.rift_miss"), true);
             return InteractionResultHolder.fail(stack);
         }
-        finishUse(server, player, player, before, stack, hand, wear);
+        finishUse(server, player, player, before, stack, hand, wear, true);
         return InteractionResultHolder.success(stack);
+    }
+
+    @Nullable
+    private static DetachedRiftBlockEntity createEscapeAnchor(ServerLevel world, Player player) {
+        BlockPos origin = player.blockPosition();
+        DetachedRiftBlockEntity rift = RiftCatastrophes.create(world, origin);
+        if (rift != null) return rift;
+        // Tall grass, snow, slabs and existing rifts may occupy the feet block.
+        // Leave a nearby return anchor without replacing any existing block.
+        for (int radius = 0; radius <= 3; radius++) {
+            for (int dy : new int[]{0, 1, -1, 2}) {
+                for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    BlockPos pos = origin.offset(dx, dy, dz);
+                    if (pos.equals(origin) || !world.isInWorldBounds(pos) || !world.hasChunkAt(pos)
+                            || !world.getWorldBorder().isWithinBounds(pos) || !world.getBlockState(pos).isAir()
+                            || !world.getFluidState(pos).isEmpty() || !world.getFluidState(pos.below()).isEmpty()) continue;
+                    Vec3 landing = Vec3.atBottomCenterOf(pos);
+                    if (!world.noCollision(player, player.getBoundingBox().move(landing.subtract(player.position())))) continue;
+                    // Test sturdy ground first; an anchor one block above the user's feet
+                    // is also safe when the player can already stand beneath it.
+                    if (!world.getBlockState(pos.below()).isFaceSturdy(world, pos.below(), net.minecraft.core.Direction.UP)
+                            && !(dx == 0 && dz == 0 && dy == 1)) continue;
+                    rift = RiftCatastrophes.create(world, pos);
+                    if (rift != null) return rift;
+                }
+            }
+        }
+        return null;
     }
 
     // Minecraft dispatches a direct mob interaction separately from Item.use (air use).
@@ -126,28 +162,34 @@ public class ThreadRipperItem extends SwordItem {
         Entity moved = player;
         Vec3 before = player.position();
         int wear = 1;
-        if (player.isShiftKeyDown()) {
+        boolean guestCast = player.isShiftKeyDown();
+        if (guestCast) {
+            long tick = server.getServer().getTickCount();
+            Long lastCast = GUEST_CAST_TICKS.get(player);
+            int cooldown = Math.max(0, DimensionalDoors.getConfig().getGeneralConfig().threadRipperCooldown);
+            if (lastCast != null && tick - lastCast < cooldown) return InteractionResult.FAIL;
             before = target.position();
             moved = ThreadRipperDomain.send(player, target, server);
             if (moved == null) {
                 player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.domain_failed"), true);
                 return InteractionResult.FAIL;
             }
+            GUEST_CAST_TICKS.put(player, tick);
             wear = 5;
         } else if (!teleportBehind(server, player, target)) {
             return InteractionResult.FAIL;
         }
-        finishUse(server, player, moved, before, stack, hand, wear);
+        finishUse(server, player, moved, before, stack, hand, wear, !guestCast);
         return InteractionResult.CONSUME;
     }
 
     private void finishUse(ServerLevel server, Player player, Entity moved, Vec3 before,
-                           ItemStack stack, InteractionHand hand, int wear) {
+                           ItemStack stack, InteractionHand hand, int wear, boolean applyCooldown) {
         server.sendParticles(new RiftParticleOptions(1f, 24), before.x, before.y + 1, before.z, 24, .35, .6, .35, .08);
         if (moved.level() instanceof ServerLevel arrival)
             arrival.sendParticles(new RiftParticleOptions(1f, 24), moved.getX(), moved.getY() + 1, moved.getZ(), 24, .35, .6, .35, .08);
         moved.level().playSound(null, moved.blockPosition(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 1f, 1f);
-        player.getCooldowns().addCooldown(this, Math.max(0, DimensionalDoors.getConfig().getGeneralConfig().threadRipperCooldown));
+        if (applyCooldown) player.getCooldowns().addCooldown(this, Math.max(0, DimensionalDoors.getConfig().getGeneralConfig().threadRipperCooldown));
         stack.hurtAndBreak(wear, player, a -> a.broadcastBreakEvent(hand));
     }
 

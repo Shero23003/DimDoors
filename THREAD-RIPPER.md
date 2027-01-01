@@ -53,12 +53,12 @@ The following controls apply specifically to Thread Ripper.
 * Right click while targeting an exposed rift: traverse it.
 * Sneak + right click while targeting an exposed rift: no action (does not seal or consume durability).
 * Sneak + right click with neither target: escape to your private pocket
-  and leave an unstable white rift in the air block at your previous position.
+  and leave an unstable white rift at your previous position, or nearby clear space if the original block is occupied.
   The existing pocket exit returns to that position if the anchor survives.
   Other players entering that tear do not get access to your pocket.
 * Combat teleports require a collision-free landing with solid ground. A
   normal move costs one durability; pocket escape and sending a guest cost five. The default
-  cooldown is two seconds.
+  cooldown is two seconds; guest casts have a separate cooldown so you may immediately follow the guest using sneak-use with no target.
 
 Unstable tears have a configurable 10% chance of sending an entrant to Limbo
 (unstableRiftLimboChance, from 0.0 to 1.0). Otherwise they try random safe terrain
