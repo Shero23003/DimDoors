@@ -15,6 +15,11 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -90,6 +95,12 @@ public class ThreadRipperItem extends SwordItem {
                 return InteractionResultHolder.fail(stack);
             }
             // Use the mod's existing private pocket generator and return registry.
+            BlockPos originalPos = player.blockPosition();
+            BlockState originalState = server.getBlockState(originalPos);
+            BlockPos otherGrassPos = originalState.is(Blocks.TALL_GRASS)
+                    ? (originalState.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.LOWER
+                        ? originalPos.above() : originalPos.below()) : null;
+            BlockState otherGrassState = otherGrassPos == null ? null : server.getBlockState(otherGrassPos);
             DetachedRiftBlockEntity rift = createEscapeAnchor(server, player);
             if (rift == null) {
                 player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.no_space"), true);
@@ -108,7 +119,17 @@ public class ThreadRipperItem extends SwordItem {
                 wear = 5;
             } else {
                 rift.unregister();
-                server.removeBlock(rift.getBlockPos(), false);
+                if (rift.getBlockPos().equals(originalPos) && !originalState.isAir()) {
+                    // Restore the replaced snow/grass on a failed cast, including both
+                    // tall-grass halves. Avoid neighbor updates until both are present.
+                    server.setBlock(originalPos, originalState, Block.UPDATE_CLIENTS);
+                    if (otherGrassPos != null && otherGrassState != null && otherGrassState.is(Blocks.TALL_GRASS)
+                            && server.getBlockState(otherGrassPos).isAir()) {
+                        server.setBlock(otherGrassPos, otherGrassState, Block.UPDATE_CLIENTS);
+                    }
+                } else {
+                    server.removeBlock(rift.getBlockPos(), false);
+                }
             }
         }
 
@@ -123,10 +144,10 @@ public class ThreadRipperItem extends SwordItem {
     @Nullable
     private static DetachedRiftBlockEntity createEscapeAnchor(ServerLevel world, Player player) {
         BlockPos origin = player.blockPosition();
-        DetachedRiftBlockEntity rift = RiftCatastrophes.create(world, origin);
+        DetachedRiftBlockEntity rift = RiftCatastrophes.createForEscape(world, origin);
         if (rift != null) return rift;
-        // Tall grass, snow, slabs and existing rifts may occupy the feet block.
-        // Leave a nearby return anchor without replacing any existing block.
+        // Other obstructions (such as slabs or existing rifts) are preserved.
+        // Leave a nearby return anchor only if the original position cannot be used.
         for (int radius = 0; radius <= 3; radius++) {
             for (int dy : new int[]{0, 1, -1, 2}) {
                 for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {

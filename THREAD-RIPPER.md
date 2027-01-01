@@ -53,7 +53,7 @@ The following controls apply specifically to Thread Ripper.
 * Right click while targeting an exposed rift: traverse it.
 * Sneak + right click while targeting an exposed rift: no action (does not seal or consume durability).
 * Sneak + right click with neither target: escape to your private pocket
-  and leave an unstable white rift at your previous position, or nearby clear space if the original block is occupied.
+  and leave an unstable white rift at your previous position. Snow layers, short grass and tall grass can be replaced at that position; other blocks are preserved and nearby clear space is used only when needed.
   The existing pocket exit returns to that position if the anchor survives.
   Other players entering that tear do not get access to your pocket.
 * Combat teleports require a collision-free landing with solid ground. A

@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.server.level.ServerLevel;
@@ -116,8 +117,20 @@ public final class RiftCatastrophes {
     }
 
     public static DetachedRiftBlockEntity create(ServerLevel world, BlockPos pos) {
-        if (!world.isInWorldBounds(pos) || !world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(pos)
-                || !world.getBlockState(pos).isAir()) return null;
+        return create(world, pos, false);
+    }
+
+    /** Only a deliberate Thread Ripper escape can replace snow or grass. */
+    public static DetachedRiftBlockEntity createForEscape(ServerLevel world, BlockPos pos) {
+        return create(world, pos, true);
+    }
+
+    private static DetachedRiftBlockEntity create(ServerLevel world, BlockPos pos, boolean escape) {
+        if (!world.isInWorldBounds(pos) || !world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(pos)) return null;
+        BlockState state = world.getBlockState(pos);
+        if (!state.isAir() && !(escape && (state.is(Blocks.SNOW) || state.is(Blocks.GRASS)
+                || state.is(Blocks.TALL_GRASS)))) return null;
+        if (!state.getFluidState().isEmpty()) return null;
         if (!world.setBlockAndUpdate(pos, ModBlocks.DETACHED_RIFT.get().defaultBlockState())) return null;
         if (!(world.getBlockEntity(pos) instanceof DetachedRiftBlockEntity rift)) return null;
         rift.setDestination(new UnstableTarget());
