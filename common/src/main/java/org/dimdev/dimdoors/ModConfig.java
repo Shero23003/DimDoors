@@ -106,6 +106,9 @@ public final class ModConfig implements ConfigData {
         @Tooltip public double riftBlockGrowth = 0.5;
         @Tooltip public boolean enableRiftMerging = true;
         @Tooltip public int riftMergeRadius = 6;
+        @Tooltip public boolean enableRiftSpreading = true;
+        @Tooltip public double riftSpawnChanceAt60 = 0.01;
+        @Tooltip public int riftMaxPerChunk = 8;
         @Tooltip public boolean riftsAffectPocketDimensions = false;
 		@Tooltip public boolean enableRiftDecay = true;
 		@Tooltip public int depthSpreadFactor = 20;

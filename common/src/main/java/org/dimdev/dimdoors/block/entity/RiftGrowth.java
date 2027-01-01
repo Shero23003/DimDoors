@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.api.util.Location;
+import org.dimdev.dimdoors.block.ModBlocks;
 import org.dimdev.dimdoors.rift.targets.UnstableTarget;
 import org.dimdev.dimdoors.rift.targets.VirtualTarget;
 import org.dimdev.dimdoors.world.level.registry.DimensionalRegistry;
@@ -34,6 +35,12 @@ public final class RiftGrowth {
         if (baseBudget <= 0 || size < threshold) return 0;
         double multiplier = Math.max(1, Math.floor(size / (double)threshold));
         return (int)Math.min(32, baseBudget * multiplier);
+    }
+
+    /** One roll per active rift per second, increasing with size. */
+    static double spawnChance(float size, double chanceAt60) {
+        if (!Float.isFinite(size) || !Double.isFinite(chanceAt60)) return 0;
+        return Math.min(0.25, Math.max(0, chanceAt60) * Math.max(0, size) / 60.0);
     }
 
     private static boolean active(DetachedRiftBlockEntity rift) {
@@ -68,6 +75,10 @@ public final class RiftGrowth {
                 }
             }
         }
+        if (config.enableRiftSpreading && world.random.nextDouble() < spawnChance(rift.size, config.riftSpawnChanceAt60)) {
+            spread(world, rift, config.enableRiftMerging ? mergeRadius(rift.size, config.riftMergeRadius) : 0,
+                    Math.max(0, Math.min(16, config.riftMaxPerChunk)));
+        }
         float threshold = Float.isFinite(config.riftDevouringSize) ? Math.max(1, config.riftDevouringSize) : 60;
         if (!config.enableRiftDevouring || !config.enableRiftDecay || rift.size < threshold) return;
         int radius = Math.max(2, Math.min(8, 2 + (int)((rift.size - threshold) / 60)));
@@ -93,6 +104,41 @@ public final class RiftGrowth {
             }
         }
         if (consumed > 0) rift.syncRift();
+    }
+
+    /** Spawn a small unstable tear in existing open space, just beyond the parent's merge range. */
+    private static void spread(ServerLevel world, DetachedRiftBlockEntity parent, int mergeRadius, int maxPerChunk) {
+        if (maxPerChunk == 0) return;
+        BlockPos center = parent.getBlockPos();
+        int minDistance = Math.max(3, mergeRadius + 1);
+        int maxDistance = minDistance + 6;
+        var registry = DimensionalRegistry.getRiftRegistry();
+        for (int attempt = 0; attempt < 12; attempt++) {
+            int dx = world.random.nextInt(maxDistance * 2 + 1) - maxDistance;
+            int dz = world.random.nextInt(maxDistance * 2 + 1) - maxDistance;
+            int horizontalDistance = dx * dx + dz * dz;
+            if (horizontalDistance < minDistance * minDistance || horizontalDistance > maxDistance * maxDistance) continue;
+            BlockPos pos = center.offset(dx, world.random.nextInt(5) - 2, dz);
+            if (!world.isInWorldBounds(pos) || !world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(pos)
+                    || !world.getBlockState(pos).isAir() || !world.getFluidState(pos).isEmpty()) continue;
+            LevelChunk chunk = world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            if (chunk == null) continue;
+            long totalRifts = chunk.getBlockEntities().values().stream()
+                    .filter(DetachedRiftBlockEntity.class::isInstance).count();
+            if (totalRifts >= maxPerChunk) continue;
+            Location location = new Location(world, pos);
+            if (registry.isRiftAt(location) || !registry.canMergeUnlinked(location)) continue;
+            if (!world.setBlockAndUpdate(pos, ModBlocks.DETACHED_RIFT.get().defaultBlockState())) continue;
+            if (!(world.getBlockEntity(pos) instanceof DetachedRiftBlockEntity newborn)) {
+                world.removeBlock(pos, false);
+                continue;
+            }
+            newborn.setDestination(new UnstableTarget());
+            newborn.size = (float)Math.min(8, maximumSize(DimensionalDoors.getConfig().getGeneralConfig().riftMaximumSize));
+            newborn.register();
+            newborn.syncRift();
+            return;
+        }
     }
 
     @Nullable
