@@ -4,6 +4,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -21,6 +22,8 @@ import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.block.DimensionalPortalBlock;
 import org.dimdev.dimdoors.block.ModBlocks;
 import org.dimdev.dimdoors.block.entity.EntranceRiftBlockEntity;
+import org.dimdev.dimdoors.block.entity.DetachedRiftBlockEntity;
+import org.dimdev.dimdoors.world.HardcoreLimboRifts;
 import org.dimdev.dimdoors.block.entity.RiftBlockEntity;
 import org.dimdev.dimdoors.client.ToolTipHelper;
 import org.jetbrains.annotations.Nullable;
@@ -131,10 +134,24 @@ public class RiftBladeItem extends SwordItem {
 		} else if (RaycastHelper.hitsDetachedRift(hit, world)) {
 			BlockHitResult blockHitResult = (BlockHitResult) hit;
 			BlockPos pos = blockHitResult.getBlockPos();
-			RiftBlockEntity rift = (RiftBlockEntity) world.getBlockEntity(blockHitResult.getBlockPos());
+			DetachedRiftBlockEntity rift = (DetachedRiftBlockEntity) world.getBlockEntity(pos);
 
+			if (HardcoreLimboRifts.usesBladeDisplacement(world, rift) && player instanceof ServerPlayer serverPlayer) {
+				if (!HardcoreLimboRifts.displaceWithBlade(serverPlayer, rift)) {
+					player.displayClientMessage(Component.translatable("item.dimdoors.rift_blade.no_limbo_destination"), true);
+					return new InteractionResultHolder<>(InteractionResult.FAIL, stack);
+				}
+				world.playSound(null, pos, SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 1.0f, 1.0f);
+				stack.hurtAndBreak(1, player, a -> a.broadcastBreakEvent(hand));
+				return new InteractionResultHolder<>(InteractionResult.SUCCESS, stack);
+			}
+
+			float size = rift.size;
 			world.setBlockAndUpdate(pos, ModBlocks.DIMENSIONAL_PORTAL.get().defaultBlockState().setValue(DimensionalPortalBlock.FACING, blockHitResult.getDirection().getOpposite()));
-			((EntranceRiftBlockEntity) world.getBlockEntity(pos)).setData(rift.getData());
+			EntranceRiftBlockEntity portal = (EntranceRiftBlockEntity) world.getBlockEntity(pos);
+			portal.setData(rift.getData());
+			portal.size = size;
+			portal.setChanged();
 
 			stack.hurtAndBreak(1, player, a -> a.broadcastBreakEvent(hand));
 			return new InteractionResultHolder<>(InteractionResult.SUCCESS, stack);

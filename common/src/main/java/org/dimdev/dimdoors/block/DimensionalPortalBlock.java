@@ -55,8 +55,12 @@ public class DimensionalPortalBlock extends WaterLoggableBlockWithEntity impleme
 
 		EntranceRiftBlockEntity rift = this.getRift(world, pos, state);
 
+		float size = rift.size;
 		world.setBlockAndUpdate(pos, ModBlocks.DETACHED_RIFT.get().defaultBlockState());
-		((DetachedRiftBlockEntity) world.getBlockEntity(pos)).setData(rift.getData());
+		DetachedRiftBlockEntity detached = (DetachedRiftBlockEntity) world.getBlockEntity(pos);
+		detached.setData(rift.getData());
+		detached.size = size;
+		detached.syncRift();
 
 		/*
 		New plan, we use players spawn points as the exit points from limbo, this code will no longer be used.

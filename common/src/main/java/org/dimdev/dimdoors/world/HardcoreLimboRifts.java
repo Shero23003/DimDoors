@@ -2,13 +2,19 @@ package org.dimdev.dimdoors.world;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Rotations;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.api.util.Location;
+import org.dimdev.dimdoors.api.util.TeleportUtil;
 import org.dimdev.dimdoors.block.ModBlocks;
 import org.dimdev.dimdoors.block.entity.DetachedRiftBlockEntity;
+import org.dimdev.dimdoors.rift.targets.VirtualTarget;
+import org.dimdev.dimdoors.rift.targets.UnstableTarget;
 import org.dimdev.dimdoors.world.level.registry.DimensionalRegistry;
 
 /** Sparse server-side tears in Hardcore Limbo; never force-load chunks to find sites. */
@@ -16,6 +22,7 @@ public final class HardcoreLimboRifts {
     private static final int ATTEMPT_INTERVAL = 200;
     private static final int LOCAL_RADIUS = 48;
     private static final int LOCAL_CAP = 4;
+    private static final int BLADE_RANGE = 128;
 
     private HardcoreLimboRifts() {}
 
@@ -65,6 +72,47 @@ public final class HardcoreLimboRifts {
             rift.syncRift();
             return;
         }
+    }
+
+    /** Only unlinked and unstable tears are redirected by the blade in Hardcore Limbo. */
+    public static boolean usesBladeDisplacement(Level world, DetachedRiftBlockEntity rift) {
+        return ModDimensions.isLimboDimension(world)
+                && DimensionalDoors.getConfig().getLimboConfig().hardcoreLimbo
+                && (rift.getDestination() == VirtualTarget.NoneTarget.INSTANCE
+                    || rift.getDestination() instanceof UnstableTarget);
+    }
+
+    /** Activate without replacing either rift, preserving their growth and merge state. */
+    public static boolean displaceWithBlade(ServerPlayer player, DetachedRiftBlockEntity source) {
+        ServerLevel world = player.serverLevel();
+        if (!usesBladeDisplacement(world, source)) return false;
+        BlockPos center = source.getBlockPos();
+        BlockPos destination = null;
+        int candidates = 0;
+        // Reservoir sampling makes each eligible rift equally likely without storing a list.
+        for (int cx = (center.getX() - BLADE_RANGE) >> 4; cx <= (center.getX() + BLADE_RANGE) >> 4; cx++) {
+            for (int cz = (center.getZ() - BLADE_RANGE) >> 4; cz <= (center.getZ() + BLADE_RANGE) >> 4; cz++) {
+                var chunk = world.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (var entity : chunk.getBlockEntities().values()) {
+                    if (!(entity instanceof DetachedRiftBlockEntity rift) || rift == source
+                            || rift.isRemoved() || rift.closing || rift.hasPendingMerge()) continue;
+                    BlockPos pos = rift.getBlockPos();
+                    if (pos.equals(center) || pos.distSqr(center) > BLADE_RANGE * BLADE_RANGE
+                            || !world.getWorldBorder().isWithinBounds(pos)
+                            || !world.isInWorldBounds(pos.above())
+                            || !world.getFluidState(pos).isEmpty() || !world.getFluidState(pos.above()).isEmpty()) continue;
+                    Vec3 arrival = Vec3.atBottomCenterOf(pos);
+                    if (!world.noCollision(player, player.getBoundingBox().move(arrival.subtract(player.position())))) continue;
+                    if (world.random.nextInt(++candidates) == 0) destination = pos;
+                }
+            }
+        }
+        if (destination == null) return false;
+        TeleportUtil.teleport(player, world, destination,
+                new Rotations(player.getXRot(), player.getYRot(), 0), Vec3.ZERO);
+        player.fallDistance = 0;
+        return true;
     }
 
     private static int countNearbyRifts(ServerLevel world, BlockPos center) {

@@ -153,6 +153,7 @@
   "item.dimdoors.rift_stabilizer.already_stabilized": "This rift is already stable",
   "item.dimdoors.rift_blade": "Rift Blade",
   "item.dimdoors.rift_blade.rift_miss": "You can only use this item on a rift's core",
+  "item.dimdoors.rift_blade.no_limbo_destination": "No other rift answers the blade",
   "item.dimdoors.world_thread": "World Thread",
   "item.dimdoors.infrangible_fiber": "Infrangible Fiber",
   "item.dimdoors.frayed_filament": "Frayed Filament",
