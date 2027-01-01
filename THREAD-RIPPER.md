@@ -51,7 +51,7 @@ The following controls apply specifically to Thread Ripper.
 * Right click while targeting a creature: teleport to its near side.
 * Sneak + right click while targeting a creature: teleport behind it.
 * Right click while targeting an exposed rift: traverse it.
-* Sneak + right click while targeting an exposed rift: seal it if small enough.
+* Sneak + right click while targeting an exposed rift: no action (does not seal or consume durability).
 * Sneak + right click with neither target: escape to your private pocket
   and leave an unstable white rift in the air block at your previous position.
   The existing pocket exit returns to that position if the anchor survives.
@@ -66,15 +66,15 @@ pocket can strand the owner in Limbo, consistent with upstream pocket exits.
 
 ## Catastrophes and tools
 
-| Size (internal units) | Stage | Thread Ripper | Remover / Stabilizer | Mk. II tools |
-| --- | --- | --- | --- | --- |
-| 0–14.99 | Minor | Seal | Yes | Yes |
-| 15–59.99 | Unstable | Seal | Yes | Yes |
-| 60–119.99 | Devouring | No | Yes | Yes |
-| 120–239.99 | Critical | No | No | Yes |
-| 240–600 | Catastrophic | No | No | Yes |
+| Size (internal units) | Stage | Remover / Stabilizer | Mk. II tools |
+| --- | --- | --- | --- |
+| 0–14.99 | Minor | Yes | Yes |
+| 15–59.99 | Unstable | Yes | Yes |
+| 60–119.99 | Devouring | Yes | Yes |
+| 120–239.99 | Critical | No | Yes |
+| 240–600 | Catastrophic | No | Yes |
 
-Thread Ripper never stabilizes. The remover marks a rift as closing; it shrinks
+Thread Ripper never seals or stabilizes rifts. The remover marks a rift as closing; it shrinks
 over time, without eating or pulling anything. Stabilizers stop natural
 growth, consumption, attraction, merging and contribution to instability.
 Mk. II removers and stabilizers work up to the configured maximum.
@@ -99,7 +99,7 @@ protected using the dimdoors:rift_protected block tag. No external land
 claim API is integrated: test on a disposable world before using on a server.
 
 Configuration is in the existing Dimensional Doors general config:
-riftBladeSealLimit, riftRemoverLimit, riftStabilizerLimit,
+riftRemoverLimit, riftStabilizerLimit,
 riftDevouringSize, riftCriticalSize, riftCatastrophicSize, riftMaximumSize,
 riftSpawnChancePerPair, riftMaxPerChunk, riftBlockEnergy,
 riftBlocksPerSecond, riftMergeRange, riftPullEntities,
@@ -120,7 +120,7 @@ On a disposable world, with both server and client using this fork:
 4. Set smaller thresholds temporarily and observe block consumption,
    nearby rift formation, merger, and critical entity attraction.
 5. Verify stable and closing rifts do not perform those actions.
-6. Test exact containment thresholds for all five tools, save/restart
+6. Verify Thread Ripper traverses exposed rifts normally and sneak-use on a rift does nothing. Test exact containment thresholds for all four containment tools, save/restart
    the world, and verify rift size and stabilized/closing state persist.
 7. Verify that Mk. II upgrades craft and the old item IDs are preserved.
 8. Restore the normal configuration and monitor tick times before

@@ -100,7 +100,6 @@ public final class ModConfig implements ConfigData {
 		@Tooltip public double riftCloseSpeed = 0.1;
 		@Tooltip public double riftGrowthSpeed = 1;
         @Tooltip public boolean enableRiftCatastrophes = true;
-        @Tooltip public float riftBladeSealLimit = 60;
         @Tooltip public float riftRemoverLimit = 120;
         @Tooltip public float riftStabilizerLimit = 120;
         @Tooltip public float riftDevouringSize = 60;

@@ -19,7 +19,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.block.entity.DetachedRiftBlockEntity;
-import org.dimdev.dimdoors.block.entity.RiftRules;
 import org.dimdev.dimdoors.block.entity.RiftCatastrophes;
 import org.dimdev.dimdoors.client.ToolTipHelper;
 import org.dimdev.dimdoors.particle.client.RiftParticleOptions;
@@ -74,17 +73,9 @@ public class ThreadRipperItem extends SwordItem {
             LivingEntity target = (LivingEntity)((EntityHitResult)entityHit).getEntity();
             success = teleportNear(server, player, target, player.isShiftKeyDown());
         } else if (riftHit && world.getBlockEntity(blockHit.getBlockPos()) instanceof DetachedRiftBlockEntity rift) {
-            if (rift.closing) return InteractionResultHolder.fail(stack);
-            if (player.isShiftKeyDown()) {
-                if (!RiftRules.canContain(rift.size, DimensionalDoors.getConfig().getGeneralConfig().riftBladeSealLimit, false)) {
-                    player.displayClientMessage(Component.translatable("tools.rift_too_large"), true);
-                    return InteractionResultHolder.fail(stack);
-                }
-                rift.setClosing(true);
-                success = true;
-            } else {
-                success = rift.teleport(player);
-            }
+            // Thread Ripper can traverse rifts but never seal them.
+            if (rift.closing || player.isShiftKeyDown()) return InteractionResultHolder.fail(stack);
+            success = rift.teleport(player);
         } else if (player.isShiftKeyDown()) {
             if (ModDimensions.isPrivatePocketDimension(world)) {
                 player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.in_pocket"), true);
