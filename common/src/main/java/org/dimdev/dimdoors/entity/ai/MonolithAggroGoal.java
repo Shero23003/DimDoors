@@ -13,6 +13,8 @@ import net.minecraft.world.entity.player.Player;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.api.util.TeleportUtil;
 import org.dimdev.dimdoors.entity.MonolithEntity;
+import org.dimdev.dimdoors.effect.ModMobEffects;
+import org.dimdev.dimdoors.effect.UnravelingEffect;
 import org.dimdev.dimdoors.entity.stat.ModStats;
 import org.dimdev.dimdoors.item.ModItems;
 import org.dimdev.dimdoors.network.ServerPacketHandler;
@@ -51,7 +53,17 @@ public class MonolithAggroGoal extends Goal {
     }
 
     public boolean canContinueToUse() {
-        return (this.target = this.getTarget()) != null && this.target.distanceTo(this.mob) <= 50;
+        Player previousTarget = this.target;
+        this.target = this.getTarget();
+        if (this.isHardcoreLimbo() && previousTarget != this.target) {
+            this.mob.setAggro(0);
+        }
+        return this.target != null && this.target.distanceTo(this.mob) <= 50;
+    }
+
+    private boolean isHardcoreLimbo() {
+        return ModDimensions.isLimboDimension(this.mob.level())
+                && DimensionalDoors.getConfig().getLimboConfig().hardcoreLimbo;
     }
 
     public void start() {
@@ -111,9 +123,19 @@ public class MonolithAggroGoal extends Goal {
 				ServerPacketHandler.get((ServerPlayer) this.target).sendPacket(new MonolithAggroParticlesPacket(this.mob.getAggro()));
             }
 
+            // The gaze builds a non-damaging curse in Hardcore Limbo.
+            // Protected armor returns earlier, and a stronger gaze from another Monolith is preserved.
+            if (this.isHardcoreLimbo() && this.mob.isDangerous()
+                    && this.target instanceof ServerPlayer player
+                    && !player.isCreative() && !player.isSpectator()
+                    && this.mob.getAggro() > 0 && this.mob.getAggro() < MAX_AGGRO) {
+                UnravelingEffect.applyGaze(player, this.mob.getAggro(), MAX_AGGRO);
+            }
+
             // Teleport the target player if various conditions are met
             if (this.mob.getAggro() >= MAX_AGGRO && DimensionalDoors.getConfig().getMonolithsConfig().monolithTeleportation && !this.target.isCreative() && this.mob.isDangerous()) {
                 this.mob.setAggro(0);
+                this.target.removeEffect(ModMobEffects.UNRAVELING.get());
                 TeleportUtil.teleport(this.target, DimensionalDoors.getWorld(ModDimensions.LIMBO), this.target.position().add(0, 256, 0f), this.target.getVisualRotationYInDegrees());
                 this.target.level().playSound(null, new BlockPos(new Vec3i((int) this.target.position().x, (int) this.target.position().y, (int) this.target.position().z)), ModSoundEvents.CRACK.get(), SoundSource.HOSTILE, 13, 1);
                 this.target.awardStat(ModStats.TIMES_TELEPORTED_BY_MONOLITH);
