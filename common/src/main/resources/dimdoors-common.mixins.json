@@ -17,6 +17,7 @@
     "NetherFortressPiecesAccessor",
     "NetherFortressPiecesMixin",
     "PlayerEntityMixin",
+    "RespawnAnchorBlockMixin",
     "ServerPlayerEntityMixin",
     "ServerPlayerInteractionManagerMixin",
     "ServerPlayNetworkHandlerMixin",
