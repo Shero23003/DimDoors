@@ -29,7 +29,7 @@ import java.util.List;
 public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> {
 
 	private static final int UPDATE_PERIOD = 200; //10 seconds
-	private static final double NATURAL_GROWTH_MULTIPLIER = 0.2;
+	private static final double NATURAL_GROWTH_MULTIPLIER = 0.5;
 
 	private static final RandomSource random = RandomSource.create();
 

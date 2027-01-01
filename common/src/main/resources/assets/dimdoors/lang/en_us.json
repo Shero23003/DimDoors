@@ -307,7 +307,7 @@
   "text.autoconfig.dimdoors.option.general.riftCloseSpeed": "Rift Close Speed",
   "text.autoconfig.dimdoors.option.general.riftCloseSpeed.@Tooltip": "The speed at which rifts close when using the rift remover, in units of rift size per tick.",
   "text.autoconfig.dimdoors.option.general.riftGrowthSpeed": "Rift Growth Speed",
-  "text.autoconfig.dimdoors.option.general.riftGrowthSpeed.@Tooltip": "Multiplier for natural rift growth. Default 1 is five times slower than earlier Thread Ripper versions; block consumption and merging are separate.",
+  "text.autoconfig.dimdoors.option.general.riftGrowthSpeed.@Tooltip": "Multiplier for natural rift growth. Default 1 is half the original Thread Ripper growth rate; block consumption and merging are separate.",
   "text.autoconfig.dimdoors.option.general.teleportOffset": "Teleport Offset",
   "text.autoconfig.dimdoors.option.general.teleportOffset.@Tooltip": "Distance in blocks to teleport the player in front of the dimensional door.",
   "text.autoconfig.dimdoors.option.general.riftBoundingBoxInCreative": "Rift Bounding Box in Creative",
