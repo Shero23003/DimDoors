@@ -1,8 +1,6 @@
 package org.dimdev.dimdoors.client;
 
 import com.flowpowered.math.vector.VectorNi;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.fabricmc.api.EnvType;
@@ -14,8 +12,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import org.dimdev.dimdoors.DimensionalDoors;
 
-import static org.lwjgl.opengl.GL11.GL_ONE_MINUS_DST_COLOR;
-import static org.lwjgl.opengl.GL11.GL_ZERO;
 
 @Environment(EnvType.CLIENT)
 public class MyRenderLayer extends RenderType {
@@ -39,16 +35,7 @@ public class MyRenderLayer extends RenderType {
 					.setCullState(CullStateShard.NO_CULL)
 					.setLightmapState(RenderStateShard.NO_LIGHTMAP)
 					.setTextureState(RenderStateShard.NO_TEXTURE)
-					.setTransparencyState(new TransparencyStateShard("crack_transparency",
-							() -> {
-								RenderSystem.enableBlend();
-								RenderSystem.blendFunc(GL_ONE_MINUS_DST_COLOR, GL_ZERO);
-							},
-							() -> {
-								RenderSystem.disableBlend();
-								RenderSystem.defaultBlendFunc();
-							})
-					)
+					.setTransparencyState(RenderStateShard.NO_TRANSPARENCY)
 					.setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
 					.createCompositeState(false)
 	);
