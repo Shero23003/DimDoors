@@ -37,6 +37,33 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 	public float riftYaw;
 	public int curveID = 0;
 
+    private BlockPos mergePartner;
+    private BlockPos mergeMidpoint;
+    private long mergeFinishTick;
+    private boolean mergeLeader;
+
+    public boolean hasPendingMerge() { return mergePartner != null && mergeMidpoint != null; }
+    public BlockPos getMergePartner() { return mergePartner; }
+    public BlockPos getMergeMidpoint() { return mergeMidpoint; }
+    public long getMergeFinishTick() { return mergeFinishTick; }
+    public boolean isMergeLeader() { return mergeLeader; }
+
+    public void beginPendingMerge(BlockPos partner, BlockPos midpoint, long finishTick, boolean leader) {
+        mergePartner = partner;
+        mergeMidpoint = midpoint;
+        mergeFinishTick = finishTick;
+        mergeLeader = leader;
+        syncRift();
+    }
+
+    public void clearPendingMerge() {
+        mergePartner = null;
+        mergeMidpoint = null;
+        mergeFinishTick = 0;
+        mergeLeader = false;
+        syncRift();
+    }
+
 	private boolean unregisterDisabled = false;
 
 	@Environment(EnvType.CLIENT)
@@ -83,6 +110,12 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 		super.serialize(nbt);
 		nbt.putInt("spawnedEnderManId", this.spawnedEndermanId);
 		nbt.putInt("curveID", this.curveID);
+        if (hasPendingMerge()) {
+            nbt.putLong("mergePartner", mergePartner.asLong());
+            nbt.putLong("mergeMidpoint", mergeMidpoint.asLong());
+            nbt.putLong("mergeFinishTick", mergeFinishTick);
+            nbt.putBoolean("mergeLeader", mergeLeader);
+        }
 		return nbt;
 	}
 
@@ -91,6 +124,10 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 		super.deserialize(nbt);
 		this.spawnedEndermanId = nbt.getInt("spawnedEnderManId");
 		this.curveID = nbt.getInt("curveID");
+        mergePartner = nbt.contains("mergePartner") ? BlockPos.of(nbt.getLong("mergePartner")) : null;
+        mergeMidpoint = nbt.contains("mergeMidpoint") ? BlockPos.of(nbt.getLong("mergeMidpoint")) : null;
+        mergeFinishTick = nbt.getLong("mergeFinishTick");
+        mergeLeader = nbt.getBoolean("mergeLeader");
 	}
 
 	@Override
@@ -178,6 +215,10 @@ public class DetachedRiftBlockEntity extends RiftBlockEntity<DetachedRiftBlock> 
 
     @Override
     public void tick(Level level, BlockPos pos, BlockState state) {
+        if (level instanceof ServerLevel server && hasPendingMerge()) {
+            RiftGrowth.tickPendingMerge(server, this);
+            return;
+        }
         super.tick(level, pos, state);
         if (level instanceof ServerLevel server && !isRemoved() && server.getGameTime() % 20 == 0)
             syncRift();

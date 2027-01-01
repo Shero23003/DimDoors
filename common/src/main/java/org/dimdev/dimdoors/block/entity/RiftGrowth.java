@@ -23,6 +23,7 @@ import org.jetbrains.annotations.Nullable;
 /** Server-side rift growth mechanics; never loads chunks to find blocks or rifts. */
 public final class RiftGrowth {
     private RiftGrowth() {}
+    private static final int MERGE_FLASH_TICKS = 4;
 
     static double maximumSize(float configured) {
         return Float.isFinite(configured) ? Math.max(1, configured) : 600;
@@ -61,7 +62,7 @@ public final class RiftGrowth {
         var config = DimensionalDoors.getConfig().getGeneralConfig();
         if (config.enableRiftMerging && mergeable(world, rift)) {
             DetachedRiftBlockEntity other = findMergeCandidate(world, rift, mergeRadius(rift.size, config.riftMergeRadius));
-            if (other != null && mergeAtMidpoint(world, rift, other, config.riftMaximumSize)) return;
+            if (other != null && beginMerge(world, rift, other)) return;
         }
         float threshold = Float.isFinite(config.riftDevouringSize) ? Math.max(1, config.riftDevouringSize) : 60;
         if (!config.enableRiftDevouring || !config.enableRiftDecay || rift.size < threshold) return;
@@ -141,12 +142,46 @@ public final class RiftGrowth {
         result.syncRift();
     }
 
+    private static boolean beginMerge(ServerLevel world, DetachedRiftBlockEntity first, DetachedRiftBlockEntity second) {
+        if (first.hasPendingMerge() || second.hasPendingMerge()) return false;
+        BlockPos midpoint = midpointLocation(world, first.getBlockPos(), second.getBlockPos());
+        if (midpoint == null) return false;
+        long finish = world.getGameTime() + MERGE_FLASH_TICKS;
+        first.beginPendingMerge(second.getBlockPos(), midpoint, finish, true);
+        second.beginPendingMerge(first.getBlockPos(), midpoint, finish, false);
+        cracklingArcParticles(world, first.getBlockPos(), second.getBlockPos());
+        return true;
+    }
+
+    /** Keep both tears stationary during the brief arc flash, then merge instantly. */
+    public static void tickPendingMerge(ServerLevel world, DetachedRiftBlockEntity rift) {
+        if (!rift.hasPendingMerge()) return;
+        BlockPos partnerPos = rift.getMergePartner();
+        DetachedRiftBlockEntity partner = world.hasChunkAt(partnerPos)
+                && world.getBlockEntity(partnerPos) instanceof DetachedRiftBlockEntity other ? other : null;
+        boolean reciprocal = partner != null && partner.hasPendingMerge()
+                && rift.getBlockPos().equals(partner.getMergePartner())
+                && rift.getMergeMidpoint().equals(partner.getMergeMidpoint())
+                && rift.getMergeFinishTick() == partner.getMergeFinishTick()
+                && rift.isMergeLeader() != partner.isMergeLeader();
+        var config = DimensionalDoors.getConfig().getGeneralConfig();
+        if (!reciprocal || !config.enableRiftMerging || !mergeable(world, rift) || !mergeable(world, partner)) {
+            rift.clearPendingMerge();
+            if (reciprocal) partner.clearPendingMerge();
+            return;
+        }
+        if (!rift.isMergeLeader() || world.getGameTime() < rift.getMergeFinishTick()) return;
+        BlockPos midpoint = rift.getMergeMidpoint();
+        rift.clearPendingMerge();
+        partner.clearPendingMerge();
+        // If the reserved midpoint became obstructed during the flash, cancel safely.
+        mergeAtMidpoint(world, rift, partner, midpoint, config.riftMaximumSize);
+    }
+
     private static boolean mergeAtMidpoint(ServerLevel world, DetachedRiftBlockEntity first,
-                                           DetachedRiftBlockEntity second, float cap) {
+                                           DetachedRiftBlockEntity second, BlockPos midpoint, float cap) {
         if (!mergeable(world, first) || !mergeable(world, second)) return false;
         BlockPos a = first.getBlockPos(), b = second.getBlockPos();
-        BlockPos midpoint = midpointLocation(world, a, b);
-        if (midpoint == null) return false;
         boolean firstUnstable = first.getDestination() instanceof UnstableTarget;
         boolean secondUnstable = second.getDestination() instanceof UnstableTarget;
         float combined = (float)Math.min(maximumSize(cap), (double)first.size + second.size);
@@ -180,11 +215,11 @@ public final class RiftGrowth {
             if (!removedFirst || !removedSecond) return true;
         }
 
-        cracklingMergeEffect(world, a, b, midpoint);
+        mergeBurst(world, midpoint);
         return true;
     }
 
-    private static void cracklingMergeEffect(ServerLevel world, BlockPos a, BlockPos b, BlockPos midpoint) {
+    private static void cracklingArcParticles(ServerLevel world, BlockPos a, BlockPos b) {
         // Detached rift cracks are rendered one block above their block centers.
         Vec3 start = Vec3.atCenterOf(a).add(0, 1, 0), end = Vec3.atCenterOf(b).add(0, 1, 0);
         Vec3 delta = end.subtract(start);
@@ -197,8 +232,11 @@ public final class RiftGrowth {
                     (world.random.nextDouble() - 0.5) * jitter,
                     (world.random.nextDouble() - 0.5) * jitter);
             world.sendParticles(ParticleTypes.ELECTRIC_SPARK, spark.x, spark.y, spark.z, 1, .08, .08, .08, .03);
-            world.sendParticles(new RiftParticleOptions(1f, 16), spark.x, spark.y, spark.z, 1, .05, .05, .05, .02);
+            world.sendParticles(new RiftParticleOptions(1f, 6), spark.x, spark.y, spark.z, 1, .05, .05, .05, .02);
         }
+    }
+
+    private static void mergeBurst(ServerLevel world, BlockPos midpoint) {
         Vec3 center = Vec3.atCenterOf(midpoint).add(0, 1, 0);
         world.sendParticles(new RiftParticleOptions(1f, 24), center.x, center.y, center.z, 20, .25, .4, .25, .04);
         world.playSound(null, midpoint, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.BLOCKS, .25f, 1.6f);
@@ -216,7 +254,7 @@ public final class RiftGrowth {
                 LevelChunk chunk = world.getChunkSource().getChunkNow(cx, cz);
                 if (chunk == null) continue;
                 for (var blockEntity : chunk.getBlockEntities().values()) {
-                    if (!(blockEntity instanceof DetachedRiftBlockEntity other) || other == rift || !active(other)) continue;
+                    if (!(blockEntity instanceof DetachedRiftBlockEntity other) || other == rift || !active(other) || other.hasPendingMerge()) continue;
                     BlockPos pos = other.getBlockPos();
                     double distance = pos.distSqr(center);
                     if (distance > radius * radius || distance >= nearestDistance) continue;
