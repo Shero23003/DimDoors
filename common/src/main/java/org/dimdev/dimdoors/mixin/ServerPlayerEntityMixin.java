@@ -79,6 +79,7 @@ public abstract class ServerPlayerEntityMixin extends PlayerEntityMixin implemen
 		ServerPlayer player = (ServerPlayer) (Object) this;
 		if (ModDimensions.isLimboDimension(player.level()) && DimensionalDoors.getConfig().getLimboConfig().hardcoreLimbo) {
 			HardcoreLimboRifts.tick(player);
+			UnravelledFabricBlock.checkCollapse(player);
 		} else {
 			dimdoors$limboCaptures = 0;
 		}
