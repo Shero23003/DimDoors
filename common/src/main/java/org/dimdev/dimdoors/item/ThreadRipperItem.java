@@ -15,11 +15,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -95,12 +92,6 @@ public class ThreadRipperItem extends SwordItem {
                 return InteractionResultHolder.fail(stack);
             }
             // Use the mod's existing private pocket generator and return registry.
-            BlockPos originalPos = player.blockPosition();
-            BlockState originalState = server.getBlockState(originalPos);
-            BlockPos otherGrassPos = originalState.is(Blocks.TALL_GRASS)
-                    ? (originalState.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.LOWER
-                        ? originalPos.above() : originalPos.below()) : null;
-            BlockState otherGrassState = otherGrassPos == null ? null : server.getBlockState(otherGrassPos);
             DetachedRiftBlockEntity rift = createEscapeAnchor(server, player);
             if (rift == null) {
                 player.displayClientMessage(Component.translatable("item.dimdoors.thread_ripper.no_space"), true);
@@ -119,17 +110,7 @@ public class ThreadRipperItem extends SwordItem {
                 wear = 5;
             } else {
                 rift.unregister();
-                if (rift.getBlockPos().equals(originalPos) && !originalState.isAir()) {
-                    // Restore the replaced snow/grass on a failed cast, including both
-                    // tall-grass halves. Avoid neighbor updates until both are present.
-                    server.setBlock(originalPos, originalState, Block.UPDATE_CLIENTS);
-                    if (otherGrassPos != null && otherGrassState != null && otherGrassState.is(Blocks.TALL_GRASS)
-                            && server.getBlockState(otherGrassPos).isAir()) {
-                        server.setBlock(otherGrassPos, otherGrassState, Block.UPDATE_CLIENTS);
-                    }
-                } else {
-                    server.removeBlock(rift.getBlockPos(), false);
-                }
+                server.removeBlock(rift.getBlockPos(), false);
             }
         }
 
@@ -144,11 +125,36 @@ public class ThreadRipperItem extends SwordItem {
     @Nullable
     private static DetachedRiftBlockEntity createEscapeAnchor(ServerLevel world, Player player) {
         BlockPos origin = player.blockPosition();
-        DetachedRiftBlockEntity rift = RiftCatastrophes.createForEscape(world, origin);
+        DetachedRiftBlockEntity rift = RiftCatastrophes.create(world, origin);
         if (rift != null) return rift;
-        // Other obstructions (such as slabs or existing rifts) are preserved.
-        // Leave a nearby return anchor only if the original position cannot be used.
-        for (int radius = 0; radius <= 3; radius++) {
+
+        // Preserve snow, flowers, grass and other replaceable/non-colliding blocks.
+        // A block-based rift needs its own air block, so look straight up first.
+        for (int dy = 1; dy <= 3; dy++) {
+            BlockPos pos = origin.above(dy);
+            if (!world.isInWorldBounds(pos) || !world.hasChunkAt(pos)
+                    || !world.getWorldBorder().isWithinBounds(pos)) break;
+            BlockState below = world.getBlockState(pos.below());
+            if (!below.getFluidState().isEmpty()) break;
+            // The first step may be above a slab or snow the player is standing on.
+            // Further steps may pass only through replaceable or non-colliding space.
+            if (dy > 1 && !below.canBeReplaced() && !below.is(Blocks.SNOW)
+                    && !below.getCollisionShape(world, pos.below()).isEmpty()) break;
+            BlockState state = world.getBlockState(pos);
+            if (!state.getFluidState().isEmpty()) break;
+            if (!state.isAir()) {
+                if (state.canBeReplaced() || state.is(Blocks.SNOW)
+                        || state.getCollisionShape(world, pos).isEmpty()) continue;
+                break;
+            }
+            Vec3 landing = Vec3.atBottomCenterOf(pos);
+            if (!world.noCollision(player, player.getBoundingBox().move(landing.subtract(player.position())))) continue;
+            rift = RiftCatastrophes.create(world, pos);
+            if (rift != null) return rift;
+        }
+
+        // Only use a nearby column if the original column has no safe open space.
+        for (int radius = 1; radius <= 3; radius++) {
             for (int dy : new int[]{0, 1, -1, 2}) {
                 for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
@@ -158,10 +164,7 @@ public class ThreadRipperItem extends SwordItem {
                             || !world.getFluidState(pos).isEmpty() || !world.getFluidState(pos.below()).isEmpty()) continue;
                     Vec3 landing = Vec3.atBottomCenterOf(pos);
                     if (!world.noCollision(player, player.getBoundingBox().move(landing.subtract(player.position())))) continue;
-                    // Test sturdy ground first; an anchor one block above the user's feet
-                    // is also safe when the player can already stand beneath it.
-                    if (!world.getBlockState(pos.below()).isFaceSturdy(world, pos.below(), net.minecraft.core.Direction.UP)
-                            && !(dx == 0 && dz == 0 && dy == 1)) continue;
+                    if (!world.getBlockState(pos.below()).isFaceSturdy(world, pos.below(), net.minecraft.core.Direction.UP)) continue;
                     rift = RiftCatastrophes.create(world, pos);
                     if (rift != null) return rift;
                 }
