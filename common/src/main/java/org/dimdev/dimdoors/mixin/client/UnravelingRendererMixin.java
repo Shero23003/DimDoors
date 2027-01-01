@@ -22,9 +22,18 @@ public abstract class UnravelingRendererMixin {
         // Respect Minecraft's accessibility setting for screen distortion.
         float scale = minecraft.options.screenEffectScale().get().floatValue();
         if (scale <= 0) return;
-        float fade = Math.min(1.0F, effect.getDuration() / 20.0F);
-        float strength = Math.min(UnravelingEffect.LEVELS, effect.getAmplifier() + 1)
-                / (float) UnravelingEffect.LEVELS * scale * fade;
+        int duration = effect.getDuration();
+        float fade = duration < 0 ? 1.0F : Math.max(0.0F, Math.min(1.0F, duration / 20.0F));
+        int level = Math.max(1, Math.min(255, effect.getAmplifier()) + 1);
+        float relativeLevel = level / (float) UnravelingEffect.LEVELS;
+
+        // Keep the natural five-level curve, then grow logarithmically for command
+        // levels up to 256. Even the maximum command amplifier cannot invert the
+        // projection or make its stretch factors zero.
+        float intensity = relativeLevel <= 1.0F
+                ? relativeLevel
+                : 1.0F + (float) Math.log(relativeLevel);
+        float strength = intensity * scale * fade;
         float time = (minecraft.player.tickCount + minecraft.getFrameTime()) * 0.12F;
 
         // A changing, view-relative drift creates apparent motion even when the player
