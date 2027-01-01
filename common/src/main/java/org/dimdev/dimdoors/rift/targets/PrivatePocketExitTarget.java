@@ -25,6 +25,8 @@ public class PrivatePocketExitTarget extends VirtualTarget implements EntityTarg
 
 	@Override
 	public boolean receiveEntity(Entity entity, Vec3 relativePos, Rotations relativeAngle, Vec3 relativeVelocity, Location location) {
+        Boolean guestReturn = ThreadRipperDomain.tryReturn(entity, this.location);
+        if (guestReturn != null) return guestReturn;
 		Location destLoc;
 		// TODO: make this recursive
 		UUID uuid = EntityUtils.getOwner(entity).getUUID();

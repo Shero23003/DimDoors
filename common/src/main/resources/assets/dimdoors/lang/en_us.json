@@ -1,6 +1,8 @@
 {
   "tools.rift_too_large": "This rift is too large for this tool.",
   "item.dimdoors.thread_ripper.in_pocket": "You are already in a private pocket dimension.",
+  "item.dimdoors.thread_ripper.domain_failed": "No safe destination in your private pocket.",
+  "item.dimdoors.thread_ripper.return_failed": "No safe return location. Try again when the original location is clear.",
   "item.dimdoors.thread_ripper.no_space": "No safe destination or space for a rift.",
   "item.dimdoors.rift_remover_mk2": "Rift Remover Mk. II",
   "item.dimdoors.rift_remover_mk2.info0": "Seals even catastrophic rifts.",
@@ -192,7 +194,7 @@
   "block.dimdoors.gold_dimensional_door.info1": "but shinier",
   "block.dimdoors.quartz_dimensional_door.info": "Creates a pathway to your personal pocket.",
   "item.dimdoors.thread_ripper.info0": "Right-click: traverse rifts or teleport behind targets (without sneaking).",
-  "item.dimdoors.thread_ripper.info1": "Sneak-use without a target: escape to your private pocket.",
+  "item.dimdoors.thread_ripper.info1": "Sneak-use: send a target into your private pocket, or escape there yourself without a target.",
   "item.dimdoors.rift_remover.info0": "Seals minor, unstable and devouring rifts.",
 
 
