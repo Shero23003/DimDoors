@@ -36,6 +36,11 @@
     "accessor.RedstoneWireBlockAccessor"
   ],
   "client": [
+    "client.BufferSourceWeaveMixin",
+    "client.HumanoidArmorWeaveMixin",
+    "client.ItemRendererWeaveMixin",
+    "client.LivingEntityWeaveParticlesMixin",
+    "client.RenderBuffersWeaveMixin",
     "client.BackgroundRendererMixin",
     "client.BuiltinModelItemRendererMixin",
     "client.ClientPlayerInteractionManagerMixin",

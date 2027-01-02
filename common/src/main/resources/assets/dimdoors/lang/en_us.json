@@ -1,5 +1,5 @@
 {
-  "enchantment.dimdoors.world_thread_weave": "World Thread Weave",
+  "enchantment.dimdoors.world_thread_weave": "World Threaded",
   "enchantment.dimdoors.reality_weave": "Reality Weave",
   "itemGroup.dimdoors.dimensional_doors": "Dimensional Doors",
   "itemGroup.dimdoors.decay": "Decay",
@@ -407,6 +407,10 @@
   "text.autoconfig.dimdoors.option.graphics.showRiftCore.@Tooltip": "Set this to true to always show rifts' cores (tesseract animation).",
   "text.autoconfig.dimdoors.option.graphics.riftSize": "Rift Size",
   "text.autoconfig.dimdoors.option.graphics.riftSize.@Tooltip": "Multiplier affecting how large rifts should be rendered, 1 being the default size.",
+  "text.autoconfig.dimdoors.option.graphics.customWeaveGlint": "Custom Weave Glints",
+  "text.autoconfig.dimdoors.option.graphics.customWeaveGlint.@Tooltip": "Render World Threaded with a black glint and Reality Weave with a white glint. Disable if a custom renderer or shader pack conflicts.",
+  "text.autoconfig.dimdoors.option.graphics.realityWeaveParticles": "Reality Weave Rift Wisps",
+  "text.autoconfig.dimdoors.option.graphics.realityWeaveParticles.@Tooltip": "Emit short-lived white rift wisps from each equipped Reality Weave armor piece.",
   "text.autoconfig.dimdoors.option.graphics.riftJitter": "Rift Jitter",
   "text.autoconfig.dimdoors.option.graphics.riftJitter.@Tooltip": "Multiplier affecting how much rifts should jitter, 1 being the default size.",
 

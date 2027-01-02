@@ -148,6 +148,8 @@ public class DimensionalDoorsClient {
 		ClientReloadShadersEvent.EVENT.register((provider, sink) -> {
 			try {
 				sink.registerShader(new ShaderInstance(provider, "dimensional_portal", DefaultVertexFormat.POSITION), ModShaders::setDimensionalPortal);
+				sink.registerShader(new ShaderInstance(provider, "dimdoors_world_thread_glint", DefaultVertexFormat.POSITION_TEX), ModShaders::setWorldThreadGlint);
+				sink.registerShader(new ShaderInstance(provider, "dimdoors_reality_weave_glint", DefaultVertexFormat.POSITION_TEX), ModShaders::setRealityWeaveGlint);
 			} catch (IOException e) {
 				throw new RuntimeException(e);
 			}

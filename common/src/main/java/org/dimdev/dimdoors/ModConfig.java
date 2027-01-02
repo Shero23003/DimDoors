@@ -242,6 +242,8 @@ public final class ModConfig implements ConfigData {
 		@Tooltip public int highlightRiftCoreFor = 15000;
 		@Tooltip public double riftSize = 1;
 		@Tooltip public double riftJitter = 1;
+		@Tooltip public boolean customWeaveGlint = true;
+		@Tooltip public boolean realityWeaveParticles = true;
 	}
 
 //	@EnvironmentInterface(value = EnvType.CLIENT, itf = SelectionListEntry.Translatable.class)
