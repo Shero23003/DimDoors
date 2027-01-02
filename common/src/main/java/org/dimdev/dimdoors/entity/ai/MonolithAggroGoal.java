@@ -80,7 +80,8 @@ public class MonolithAggroGoal extends Goal {
             if (!slots.isEmpty()) {
                 RandomSource random = RandomSource.create();
 
-                int i = random.nextInt((64 + 16  * (slots.size() / 4)));
+                // Each worn piece contributes one quarter of the full-set wear-resistance bonus.
+                int i = random.nextInt(64 + 4 * slots.size());
                 if (this.target instanceof ServerPlayer) {
                     if (i < 4) {
                         var slot = random.nextIntBetweenInclusive(0, slots.size() - 1);

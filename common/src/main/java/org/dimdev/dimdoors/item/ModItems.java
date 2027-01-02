@@ -63,13 +63,13 @@ public final class ModItems {
 
 	public static final RegistrySupplier<Item> MONOLITH_SPAWNER = registerRegular("monolith_spawner", properties -> new ArchitecturySpawnEggItem(ModEntityTypes.MONOLITH, 0xffffff, 0xffffff, properties));
 
-	public static final RegistrySupplier<Item> WORLD_THREAD_HELMET = registerRegular("world_thread_helmet", properties -> new ArmorItem(ModArmorMaterials.WORLD_THREAD, ArmorItem.Type.HELMET, properties));
+	public static final RegistrySupplier<Item> WORLD_THREAD_HELMET = registerArmor("world_thread_helmet", ModArmorMaterials.WORLD_THREAD, ArmorItem.Type.HELMET);
 
-	public static final RegistrySupplier<Item> WORLD_THREAD_CHESTPLATE = registerRegular("world_thread_chestplate", properties -> new ArmorItem(ModArmorMaterials.WORLD_THREAD, ArmorItem.Type.CHESTPLATE, properties));
+	public static final RegistrySupplier<Item> WORLD_THREAD_CHESTPLATE = registerArmor("world_thread_chestplate", ModArmorMaterials.WORLD_THREAD, ArmorItem.Type.CHESTPLATE);
 
-	public static final RegistrySupplier<Item> WORLD_THREAD_LEGGINGS = registerRegular("world_thread_leggings", properties -> new ArmorItem(ModArmorMaterials.WORLD_THREAD, ArmorItem.Type.LEGGINGS, properties));
+	public static final RegistrySupplier<Item> WORLD_THREAD_LEGGINGS = registerArmor("world_thread_leggings", ModArmorMaterials.WORLD_THREAD, ArmorItem.Type.LEGGINGS);
 
-	public static final RegistrySupplier<Item> WORLD_THREAD_BOOTS = registerRegular("world_thread_boots", properties -> new ArmorItem(ModArmorMaterials.WORLD_THREAD, ArmorItem.Type.BOOTS, properties));
+	public static final RegistrySupplier<Item> WORLD_THREAD_BOOTS = registerArmor("world_thread_boots", ModArmorMaterials.WORLD_THREAD, ArmorItem.Type.BOOTS);
 
 	public static final RegistrySupplier<Item> MASK_WAND = registerRegular("mask_wand", properties -> new MaskWandItem(properties.stacksTo(100)));
 
@@ -99,19 +99,24 @@ public final class ModItems {
 
 	public static final RegistrySupplier<Item> CLOD = registerDecay("clod", Item::new);
 
-	public static final RegistrySupplier<Item> GARMENT_OF_REALITY_HELMET = registerRegular("garment_of_reality_helmet", properties -> new ArmorItem(ModArmorMaterials.GARMENT_OF_REALITY, ArmorItem.Type.HELMET, properties));
+	public static final RegistrySupplier<Item> GARMENT_OF_REALITY_HELMET = registerArmor("garment_of_reality_helmet", ModArmorMaterials.GARMENT_OF_REALITY, ArmorItem.Type.HELMET);
 
-	public static final RegistrySupplier<Item> GARMENT_OF_REALITY_CHESTPLATE = registerRegular("garment_of_reality_chestplate", properties -> new ArmorItem(ModArmorMaterials.GARMENT_OF_REALITY, ArmorItem.Type.CHESTPLATE, properties));
+	public static final RegistrySupplier<Item> GARMENT_OF_REALITY_CHESTPLATE = registerArmor("garment_of_reality_chestplate", ModArmorMaterials.GARMENT_OF_REALITY, ArmorItem.Type.CHESTPLATE);
 
-	public static final RegistrySupplier<Item> GARMENT_OF_REALITY_LEGGINGS = registerRegular("garment_of_reality_leggings", properties -> new ArmorItem(ModArmorMaterials.GARMENT_OF_REALITY, ArmorItem.Type.LEGGINGS, properties));
+	public static final RegistrySupplier<Item> GARMENT_OF_REALITY_LEGGINGS = registerArmor("garment_of_reality_leggings", ModArmorMaterials.GARMENT_OF_REALITY, ArmorItem.Type.LEGGINGS);
 
-	public static final RegistrySupplier<Item> GARMENT_OF_REALITY_BOOTS = registerRegular("garment_of_reality_boots", properties -> new ArmorItem(ModArmorMaterials.GARMENT_OF_REALITY, ArmorItem.Type.BOOTS, properties));
+	public static final RegistrySupplier<Item> GARMENT_OF_REALITY_BOOTS = registerArmor("garment_of_reality_boots", ModArmorMaterials.GARMENT_OF_REALITY, ArmorItem.Type.BOOTS);
 	
 	public static final Set<Item> DOOR_ITEMS = new HashSet<>();
 
 	public static DeferredRegister<CreativeModeTab> CREATIVE_TABS = DeferredRegister.create(DimensionalDoors.MOD_ID, Registries.CREATIVE_MODE_TAB);
 	public static final RegistrySupplier<CreativeModeTab> DIMENSIONAL_DOORS = CREATIVE_TABS.register("dimensional_doors", () -> CreativeTabRegistry.create(builder -> builder.icon(() -> new ItemStack(ModItems.RIFT_BLADE.get())).title(Component.translatable("itemGroup.dimdoors.dimensional_doors"))));
 	public static final RegistrySupplier<CreativeModeTab> DECAY = CREATIVE_TABS.register("decay", () -> CreativeTabRegistry.create(builder -> builder.icon(() -> new ItemStack(ModBlocks.UNRAVELED_FENCE.get())).title(Component.translatable("itemGroup.dimdoors.decay"))));
+
+	private static RegistrySupplier<Item> registerArmor(String name, ModArmorMaterials material, ArmorItem.Type type) {
+		return registerRegular(name, properties -> new ArmorItem(material, type,
+				properties.stacksTo(1).durability(material.getDurabilityForType(type))));
+	}
 
 	public static RegistrySupplier<Item> registerRegular(String name, Function<Item.Properties, Item> item) {
 		return register(name, () -> item.apply(new Item.Properties().arch$tab(DIMENSIONAL_DOORS)));

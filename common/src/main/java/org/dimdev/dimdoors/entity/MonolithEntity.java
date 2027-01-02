@@ -22,7 +22,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.entity.ai.MonolithAggroGoal;
-import org.dimdev.dimdoors.item.ModItems;
+import org.dimdev.dimdoors.tag.ModItemTags;
+import net.minecraft.world.item.ItemStack;
 import org.dimdev.dimdoors.sound.ModSoundEvents;
 import org.dimdev.dimdoors.world.ModDimensions;
 
@@ -194,8 +195,15 @@ public class MonolithEntity extends Mob {
             return;
         }
 
-        if ((player.getInventory().armor.get(0).getItem() == ModItems.WORLD_THREAD_HELMET && player.getInventory().armor.get(1).getItem() == ModItems.WORLD_THREAD_CHESTPLATE && player.getInventory().armor.get(2).getItem() == ModItems.WORLD_THREAD_LEGGINGS && player.getInventory().armor.get(3).getItem() == ModItems.WORLD_THREAD_BOOTS)) {
-            return;
+        // Match the gaze-defying equipment tag used by the AI, including mixed sets.
+        // Treat armor as obscuring the player instead of bypassing normal aggro decay.
+        if (visibility) {
+            for (ItemStack armor : player.getArmorSlots()) {
+                if (armor.is(ModItemTags.LIMBO_GAZE_DEFYING)) {
+                    visibility = false;
+                    break;
+                }
+            }
         }
 
         if (!this.level().isClientSide) {
