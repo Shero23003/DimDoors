@@ -102,7 +102,7 @@ public final class ModConfig implements ConfigData {
 		@Tooltip public double riftGrowthSpeed = 1;
         @Tooltip public float riftMaximumSize = RiftGrowth.DEFAULT_RIFT_MAXIMUM_SIZE;
         @Tooltip public boolean enableRiftDevouring = true;
-        @Tooltip public float riftDevouringSize = 60;
+        @Tooltip public float riftDevouringSize = RiftGrowth.DEFAULT_RIFT_DEVOURING_SIZE;
         @Tooltip public int riftBlocksPerSecond = 2;
         @Tooltip public int riftMaximumDevouringRadius = 24;
         @Tooltip public int riftMaximumBlocksPerSecond = 128;

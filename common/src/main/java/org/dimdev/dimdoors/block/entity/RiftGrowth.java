@@ -23,6 +23,8 @@ import org.jetbrains.annotations.Nullable;
 /** Server-side rift growth mechanics; never loads chunks to find blocks or rifts. */
 public final class RiftGrowth {
     public static final float DEFAULT_RIFT_MAXIMUM_SIZE = 1200.0F;
+    public static final float DEFAULT_RIFT_DEVOURING_SIZE = 120.0F;
+    private static final double DEVOUR_SCALING_BASE_SIZE = 60.0;
     private RiftGrowth() {}
     private static final int MERGE_FLASH_TICKS = 4;
 
@@ -41,14 +43,15 @@ public final class RiftGrowth {
     static int devouringRadius(float size, float threshold, int maximum) {
         if (!Float.isFinite(size) || !Float.isFinite(threshold) || threshold <= 0
                 || size < threshold || maximum <= 0) return 0;
-        return (int)Math.min(Math.min(32, maximum), 2.0 + Math.floor((size - (double) threshold) / 50.0));
+        return (int)Math.min(Math.min(32, maximum), 2.0 + Math.floor(Math.max(0.0, size - DEVOUR_SCALING_BASE_SIZE) / 50.0));
     }
 
     /** Accelerating consumption: large tears gain more budget per size tier. */
     static int consumptionBudget(float size, float threshold, int baseBudget, int maximum) {
         if (!Float.isFinite(size) || !Float.isFinite(threshold) || threshold <= 0
                 || baseBudget <= 0 || maximum <= 0 || size < threshold) return 0;
-        double tier = Math.max(1, Math.floor(size / (double)threshold));
+        // The threshold gates devouring; it must not weaken the scaling of large rifts.
+        double tier = Math.max(1, Math.floor(size / DEVOUR_SCALING_BASE_SIZE));
         double multiplier = tier * (1.0 + (tier - 1.0) / 8.0);
         return (int)Math.min(Math.min(256, maximum), baseBudget * multiplier);
     }
@@ -74,7 +77,7 @@ public final class RiftGrowth {
             DetachedRiftBlockEntity other = findMergeCandidate(world, rift, mergeRadius(rift.size, config.riftMergeRadius, config.riftMaximumMergeRadius));
             if (other != null && beginMerge(world, rift, other)) return;
         }
-        float threshold = Float.isFinite(config.riftDevouringSize) ? Math.max(1, config.riftDevouringSize) : 60;
+        float threshold = Float.isFinite(config.riftDevouringSize) ? Math.max(1, config.riftDevouringSize) : DEFAULT_RIFT_DEVOURING_SIZE;
         if (!config.enableRiftDevouring || !config.enableRiftDecay || rift.size < threshold) return;
         int radius = devouringRadius(rift.size, threshold, config.riftMaximumDevouringRadius);
         int budget = consumptionBudget(rift.size, threshold, config.riftBlocksPerSecond, config.riftMaximumBlocksPerSecond);
