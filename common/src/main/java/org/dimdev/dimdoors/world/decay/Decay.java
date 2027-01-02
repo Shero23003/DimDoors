@@ -15,7 +15,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -30,7 +29,7 @@ import org.apache.logging.log4j.Logger;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.api.util.ResourceUtil;
 import org.dimdev.dimdoors.block.ModBlocks;
-import org.dimdev.dimdoors.item.ModArmorMaterials;
+import org.dimdev.dimdoors.item.ArmorWeaving;
 import org.dimdev.dimdoors.world.ModDimensions;
 import org.dimdev.dimdoors.network.ExtendedServerPlayNetworkHandler;
 import org.dimdev.dimdoors.network.packet.s2c.RenderBreakBlockS2CPacket;
@@ -200,9 +199,7 @@ public final class Decay {
 					|| Math.floorMod((long) player.tickCount + player.getId(), (long) interval) != 0) continue;
 			for (EquipmentSlot slot : ARMOR_SLOTS) {
 				ItemStack stack = player.getItemBySlot(slot);
-				if (!stack.isDamageableItem() || !(stack.getItem() instanceof ArmorItem armor)
-						|| armor.getMaterial() == ModArmorMaterials.WORLD_THREAD
-						|| armor.getMaterial() == ModArmorMaterials.GARMENT_OF_REALITY) continue;
+				if (!ArmorWeaving.isWeavableArmor(stack) || ArmorWeaving.tier(stack) > 0) continue;
 
 				// Use vanilla durability, including Unbreaking and the equipment break animation.
 				stack.hurtAndBreak(Math.min(damage, stack.getMaxDamage()), player,

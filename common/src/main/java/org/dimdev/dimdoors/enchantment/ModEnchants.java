@@ -12,6 +12,9 @@ public class ModEnchants {
 	public static DeferredRegister<Enchantment> ENCHANTMENTS = DeferredRegister.create(DimensionalDoors.MOD_ID, Registries.ENCHANTMENT);
 	public static RegistrySupplier<Enchantment> STRING_THEORY_ENCHANTMENT = ENCHANTMENTS.register("string_theory", () -> new StringTheoryEnchantment(Enchantment.Rarity.UNCOMMON, EnchantmentCategory.WEARABLE, new EquipmentSlot[] {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD}));
 
+	public static final RegistrySupplier<Enchantment> WORLD_THREAD_WEAVE = ENCHANTMENTS.register("world_thread_weave", ArmorWeaveEnchantment::new);
+	public static final RegistrySupplier<Enchantment> REALITY_WEAVE = ENCHANTMENTS.register("reality_weave", ArmorWeaveEnchantment::new);
+
 	public static void init() {
 		ENCHANTMENTS.register();
 	}

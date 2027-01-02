@@ -10,7 +10,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.DimensionalDoors;
@@ -18,12 +17,11 @@ import org.dimdev.dimdoors.api.util.TeleportUtil;
 import org.dimdev.dimdoors.entity.MonolithEntity;
 import org.dimdev.dimdoors.entity.limbo.HardcoreLimboPlayer;
 import org.dimdev.dimdoors.entity.stat.ModStats;
-import org.dimdev.dimdoors.item.ModArmorMaterials;
+import org.dimdev.dimdoors.item.ArmorWeaving;
 import org.dimdev.dimdoors.network.ServerPacketHandler;
 import org.dimdev.dimdoors.network.packet.s2c.MonolithAggroParticlesPacket;
 import org.dimdev.dimdoors.network.packet.s2c.MonolithTeleportParticlesPacket;
 import org.dimdev.dimdoors.sound.ModSoundEvents;
-import org.dimdev.dimdoors.tag.ModItemTags;
 import org.dimdev.dimdoors.world.ModDimensions;
 
 import java.util.EnumSet;
@@ -71,9 +69,7 @@ public class MonolithAggroGoal extends Goal {
 
     /** Garment of Reality has a 20% chance to resist a Monolith's armor wear. */
     static boolean resistsMonolithWear(ItemStack stack, RandomSource random) {
-        return stack.getItem() instanceof ArmorItem armor
-                && armor.getMaterial() == ModArmorMaterials.GARMENT_OF_REALITY
-                && random.nextInt(5) == 0;
+        return ArmorWeaving.tier(stack) == 2 && random.nextInt(5) == 0;
     }
 
     public void tick() {
@@ -83,7 +79,7 @@ public class MonolithAggroGoal extends Goal {
         }
 
         if (this.target != null) {
-            var slots = Stream.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET).filter(a -> target.getItemBySlot(a).is(ModItemTags.LIMBO_GAZE_DEFYING)).toList();
+            var slots = Stream.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET).filter(a -> ArmorWeaving.defiesGaze(target.getItemBySlot(a))).toList();
 
             if (!slots.isEmpty()) {
                 RandomSource random = RandomSource.create();

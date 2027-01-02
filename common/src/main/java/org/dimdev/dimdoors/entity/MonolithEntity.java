@@ -22,7 +22,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.entity.ai.MonolithAggroGoal;
-import org.dimdev.dimdoors.tag.ModItemTags;
+import org.dimdev.dimdoors.item.ArmorWeaving;
 import net.minecraft.world.item.ItemStack;
 import org.dimdev.dimdoors.sound.ModSoundEvents;
 import org.dimdev.dimdoors.world.ModDimensions;
@@ -199,7 +199,7 @@ public class MonolithEntity extends Mob {
         // Treat armor as obscuring the player instead of bypassing normal aggro decay.
         if (visibility) {
             for (ItemStack armor : player.getArmorSlots()) {
-                if (armor.is(ModItemTags.LIMBO_GAZE_DEFYING)) {
+                if (ArmorWeaving.defiesGaze(armor)) {
                     visibility = false;
                     break;
                 }
