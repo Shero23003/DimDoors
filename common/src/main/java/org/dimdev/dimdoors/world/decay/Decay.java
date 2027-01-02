@@ -8,6 +8,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.sounds.SoundSource;
@@ -17,12 +18,16 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.api.util.ResourceUtil;
+import org.dimdev.dimdoors.block.ModBlocks;
+import org.dimdev.dimdoors.world.ModDimensions;
 import org.dimdev.dimdoors.network.ExtendedServerPlayNetworkHandler;
 import org.dimdev.dimdoors.network.packet.s2c.RenderBreakBlockS2CPacket;
 import org.dimdev.dimdoors.sound.ModSoundEvents;
@@ -38,6 +43,56 @@ import java.util.stream.Collectors;
 public final class Decay {
 	private static final Logger LOGGER = LogManager.getLogger();
 	private static final Map<ResourceKey<Level>, Set<DecayTask>> DECAY_QUEUE = new HashMap<>();
+
+	private static boolean isHardcoreLimbo(ServerLevel world) {
+		return ModDimensions.isLimboDimension(world)
+				&& DimensionalDoors.getConfig().getLimboConfig().hardcoreLimbo;
+	}
+
+	/** Sample every nonempty section of a ticking chunk, even without adjacent fabric. */
+	public static void tickHardcoreChunk(ServerLevel world, LevelChunk chunk) {
+		if (!isHardcoreLimbo(world)) return;
+		double chance = DimensionalDoors.getConfig().getDecayConfig().decaySpreadChance;
+		if (!(chance > 0)) return;
+		BlockState origin = ModBlocks.UNRAVELLED_FABRIC.get().defaultBlockState();
+		RandomSource random = world.getRandom();
+		LevelChunkSection[] sections = chunk.getSections();
+		for (int i = 0; i < sections.length; i++) {
+			LevelChunkSection section = sections[i];
+			if (section.hasOnlyAir() || random.nextDouble() >= chance) continue;
+			int x = random.nextInt(16), y = random.nextInt(16), z = random.nextInt(16);
+			BlockState state = section.getBlockState(x, y, z);
+			if (state.isAir() || state.is(origin.getBlock())) continue;
+			BlockPos pos = new BlockPos(chunk.getPos().getMinBlockX() + x,
+					world.getMinBuildHeight() + 16 * i + y, chunk.getPos().getMinBlockZ() + z);
+			if (world.getWorldBorder().isWithinBounds(pos)) decayBlock(world, pos, origin, DecaySource.LIMBO);
+		}
+	}
+
+	/** Extra nearby samples make small isolated structures decay noticeably faster. */
+	private static void tickHardcoreNearby(ServerLevel world) {
+		if (!isHardcoreLimbo(world)) return;
+		double chance = DimensionalDoors.getConfig().getDecayConfig().decaySpreadChance;
+		if (!(chance > 0)) return;
+		BlockState origin = ModBlocks.UNRAVELLED_FABRIC.get().defaultBlockState();
+		RandomSource random = world.getRandom();
+		for (ServerPlayer player : world.players()) {
+			if (player.isSpectator() || Math.floorMod(player.tickCount + player.getId(), 5) != 0) continue;
+			BlockPos center = player.blockPosition();
+			for (int i = 0; i < 16; i++) {
+				if (random.nextDouble() >= chance) continue;
+				int horizontal = i < 8 ? 5 : 16;
+				int vertical = i < 8 ? 5 : 8;
+				BlockPos pos = center.offset(random.nextInt(horizontal * 2 + 1) - horizontal,
+						random.nextInt(vertical * 2 + 1) - vertical,
+						random.nextInt(horizontal * 2 + 1) - horizontal);
+				if (!world.isInWorldBounds(pos) || !world.hasChunkAt(pos)
+						|| !world.getWorldBorder().isWithinBounds(pos)) continue;
+				BlockState state = world.getBlockState(pos);
+				if (!state.isAir() && !state.is(origin.getBlock())) decayBlock(world, pos, origin, DecaySource.LIMBO);
+			}
+		}
+	}
 
 	/**
 	 * Checks the blocks orthogonally around a given location (presumably the location of an Unraveled Fabric block)
@@ -63,6 +118,8 @@ public final class Decay {
 	 * Checks if a block can be decayed and, if so, changes it to the next block ID along the decay sequence.
 	 */
 	public static void decayBlock(ServerLevel world, BlockPos pos, BlockState origin, DecaySource source) {
+		boolean hardcore = source == DecaySource.LIMBO && isHardcoreLimbo(world);
+		if (hardcore && (!world.isInWorldBounds(pos) || !world.hasChunkAt(pos))) return;
 		BlockState targetState = world.getBlockState(pos);
 		FluidState fluidState = world.getFluidState(pos);
 
@@ -78,11 +135,16 @@ public final class Decay {
 			if (!world.isNaturalSpawningAllowed(pos) || !pattern.test(world, pos, origin, targetState, fluidState, source)) {
 				continue;
 			}
+			// Avoid duplicate warnings and queued transformations when multiple samples hit a block.
+			if (hardcore && DECAY_QUEUE.getOrDefault(world.dimension(), Collections.emptySet()).stream()
+					.anyMatch(task -> task.source == source && task.pos.equals(pos))) return;
 			world.getPlayers(EntitySelector.withinDistance(pos.getX(), pos.getY(), pos.getZ(), 100)).forEach(player -> {
 				ExtendedServerPlayNetworkHandler.get(player.connection).getDimDoorsPacketHandler().sendPacket(new RenderBreakBlockS2CPacket(pos, 5));
 			});
 			world.playSound(null, pos.getX(), pos.getY(), pos.getZ(), ModSoundEvents.TEARING.get(), SoundSource.BLOCKS, 0.5f, 1f);
-			queueDecay(world, pos, origin, pattern, source, DimensionalDoors.getConfig().getDecayConfig().decayDelay);
+			int delay = DimensionalDoors.getConfig().getDecayConfig().decayDelay;
+			if (hardcore && delay > 0) delay = Math.max(1, delay / 4);
+			queueDecay(world, pos, origin, pattern, source, delay);
 			break;
 		}
 	}
@@ -104,6 +166,7 @@ public final class Decay {
 			tasks.removeAll(tasksToRun);
 			tasksToRun.forEach(task -> task.process(world));
 		}
+		tickHardcoreNearby(world);
 	}
 
     public static class DecayLoader implements ResourceManagerReloadListener {
@@ -179,12 +242,18 @@ public final class Decay {
 		}
 
 		public void process(ServerLevel world) {
+			boolean hardcore = source == DecaySource.LIMBO && isHardcoreLimbo(world);
+			if (hardcore && (!world.isInWorldBounds(pos) || !world.hasChunkAt(pos))) return;
 			BlockState targetBlock = world.getBlockState(pos);
 			FluidState targetFluid = world.getFluidState(pos);
 
 			world.getPlayers(EntitySelector.withinDistance(pos.getX(), pos.getY(), pos.getZ(), 100)).forEach(player -> {
 				ExtendedServerPlayNetworkHandler.get(player.connection).getDimDoorsPacketHandler().sendPacket(new RenderBreakBlockS2CPacket(pos, -1));
 			});
+
+			// A player may have replaced the target during the warning; never apply a stale pattern.
+			if (hardcore && (!world.isNaturalSpawningAllowed(pos)
+					|| !processor.test(world, pos, origin, targetBlock, targetFluid, source))) return;
 
 			world.playSound(null, pos.getX(), pos.getY(), pos.getZ(), targetBlock.getSoundType().getBreakSound(), SoundSource.BLOCKS, 0.5f, 1f);
 
