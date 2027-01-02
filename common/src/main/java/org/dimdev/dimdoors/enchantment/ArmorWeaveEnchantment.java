@@ -6,7 +6,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentCategory;
 import org.dimdev.dimdoors.item.ArmorWeaving;
 
-/** Single-level, mutually exclusive armor infusions obtained by sacrificing dimensional armor. */
+/** Permanent single-level armor infusions obtained by sacrificing dimensional armor. */
 public final class ArmorWeaveEnchantment extends Enchantment {
     public ArmorWeaveEnchantment() {
         super(Rarity.VERY_RARE, EnchantmentCategory.ARMOR, new EquipmentSlot[] {
@@ -39,8 +39,12 @@ public final class ArmorWeaveEnchantment extends Enchantment {
         return false;
     }
 
+    /** Permanent weaves award no grindstone experience, even if repeatedly repaired. */
     @Override
-    protected boolean checkCompatibility(Enchantment other) {
-        return !(other instanceof ArmorWeaveEnchantment) && super.checkCompatibility(other);
+    public int getMinCost(int level) {
+        return 0;
     }
+
+    // Permit the two distinct enchantments to pass ordinary anvil compatibility checks.
+    // The anvil result is normalized to the stronger weave before it can be taken.
 }

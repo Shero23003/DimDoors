@@ -27,6 +27,15 @@ public abstract class AnvilMenuMixin extends ItemCombinerMenu {
         super(type, containerId, inventory, access);
     }
 
+    @Inject(method = "createResult", at = @At("RETURN"))
+    private void dimdoors$normalizeWeaveResult(CallbackInfo ci) {
+        ItemStack result = this.resultSlots.getItem(0);
+        if (ArmorWeaving.normalizeWeaves(result)) {
+            this.resultSlots.setItem(0, result);
+            this.broadcastChanges();
+        }
+    }
+
     @Inject(method = "createResult", at = @At("HEAD"), cancellable = true)
     private void dimdoors$weaveArmor(CallbackInfo ci) {
         ItemStack base = this.inputSlots.getItem(0);

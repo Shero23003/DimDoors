@@ -36,9 +36,37 @@ public final class ArmorWeaving {
         int nativeTier = nativeTier(stack);
         if (nativeTier != 0) return nativeTier;
         if (!isWeavableArmor(stack)) return 0;
+        return enchantmentTier(stack);
+    }
+
+    /** Read only the actual weave enchantment, not intrinsic dimensional armor. */
+    public static int enchantmentTier(ItemStack stack) {
+        if (stack.isEmpty()) return 0;
         if (EnchantmentHelper.getItemEnchantmentLevel(ModEnchants.REALITY_WEAVE.get(), stack) > 0) return 2;
         if (EnchantmentHelper.getItemEnchantmentLevel(ModEnchants.WORLD_THREAD_WEAVE.get(), stack) > 0) return 1;
         return 0;
+    }
+
+    /** Set one weave, keeping all other enchantments; Reality always replaces World Thread. */
+    public static void setEnchantmentTier(ItemStack stack, int tier) {
+        if (stack.isEmpty() || tier <= 0) return;
+        var enchantments = new LinkedHashMap<>(EnchantmentHelper.getEnchantments(stack));
+        enchantments.remove(ModEnchants.WORLD_THREAD_WEAVE.get());
+        enchantments.remove(ModEnchants.REALITY_WEAVE.get());
+        enchantments.put(tier >= 2 ? ModEnchants.REALITY_WEAVE.get()
+                : ModEnchants.WORLD_THREAD_WEAVE.get(), 1);
+        EnchantmentHelper.setEnchantments(enchantments, stack);
+    }
+
+    /** Normalize an anvil result if the vanilla combination included both weave enchantments. */
+    public static boolean normalizeWeaves(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (EnchantmentHelper.getItemEnchantmentLevel(ModEnchants.REALITY_WEAVE.get(), stack) > 0
+                && EnchantmentHelper.getItemEnchantmentLevel(ModEnchants.WORLD_THREAD_WEAVE.get(), stack) > 0) {
+            setEnchantmentTier(stack, 2);
+            return true;
+        }
+        return false;
     }
 
     public static boolean defiesGaze(ItemStack stack) {
@@ -59,12 +87,7 @@ public final class ArmorWeaving {
 
         ItemStack result = base.copy();
         result.setCount(1);
-        var enchantments = new LinkedHashMap<>(EnchantmentHelper.getEnchantments(result));
-        enchantments.remove(ModEnchants.WORLD_THREAD_WEAVE.get());
-        enchantments.remove(ModEnchants.REALITY_WEAVE.get());
-        enchantments.put(nativeTier(donor) == 2 ? ModEnchants.REALITY_WEAVE.get()
-                : ModEnchants.WORLD_THREAD_WEAVE.get(), 1);
-        EnchantmentHelper.setEnchantments(enchantments, result);
+        setEnchantmentTier(result, nativeTier(donor));
         return result;
     }
 }

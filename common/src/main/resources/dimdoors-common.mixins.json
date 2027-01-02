@@ -12,6 +12,7 @@
     "DoublePlantBlockMixin",
     "EntityMixin",
     "ExplosionMixin",
+    "GrindstoneMenuMixin",
     "ExtendedServerPlayNetworkhandlerMixin",
     "ItemMixin",
     "ItemMixin$SettingsMixin",
