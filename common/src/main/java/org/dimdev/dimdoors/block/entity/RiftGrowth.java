@@ -30,11 +30,11 @@ public final class RiftGrowth {
         return Float.isFinite(configured) ? Math.max(1, configured) : DEFAULT_RIFT_MAXIMUM_SIZE;
     }
 
-    /** The configured radius is the baseline for small rifts. */
-    static int mergeRadius(float size, int baseRadius) {
-        if (baseRadius <= 0) return 0;
-        double growth = Math.floor(Math.max(0, size) / 60.0) * 2;
-        return (int)Math.min(32, baseRadius + growth);
+    /** Add one block of reach per 20 size units, bounded by the configured and hard caps. */
+    static int mergeRadius(float size, int baseRadius, int maximumRadius) {
+        if (!Float.isFinite(size) || baseRadius <= 0 || maximumRadius <= 0) return 0;
+        double growth = Math.floor(Math.max(0.0, size) / 20.0);
+        return (int)Math.min(Math.min(96, maximumRadius), baseRadius + growth);
     }
 
     /** Expand the devouring radius as the rift grows, with an absolute server safety limit. */
@@ -71,7 +71,7 @@ public final class RiftGrowth {
         if (Math.floorMod(world.getGameTime() + center.asLong(), 20) != 0) return;
         var config = DimensionalDoors.getConfig().getGeneralConfig();
         if (config.enableRiftMerging && mergeable(world, rift)) {
-            DetachedRiftBlockEntity other = findMergeCandidate(world, rift, mergeRadius(rift.size, config.riftMergeRadius));
+            DetachedRiftBlockEntity other = findMergeCandidate(world, rift, mergeRadius(rift.size, config.riftMergeRadius, config.riftMaximumMergeRadius));
             if (other != null && beginMerge(world, rift, other)) return;
         }
         float threshold = Float.isFinite(config.riftDevouringSize) ? Math.max(1, config.riftDevouringSize) : 60;
