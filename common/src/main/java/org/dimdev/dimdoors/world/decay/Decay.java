@@ -14,6 +14,9 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -27,6 +30,7 @@ import org.apache.logging.log4j.Logger;
 import org.dimdev.dimdoors.DimensionalDoors;
 import org.dimdev.dimdoors.api.util.ResourceUtil;
 import org.dimdev.dimdoors.block.ModBlocks;
+import org.dimdev.dimdoors.item.ModArmorMaterials;
 import org.dimdev.dimdoors.world.ModDimensions;
 import org.dimdev.dimdoors.network.ExtendedServerPlayNetworkHandler;
 import org.dimdev.dimdoors.network.packet.s2c.RenderBreakBlockS2CPacket;
@@ -43,6 +47,9 @@ import java.util.stream.Collectors;
 public final class Decay {
 	private static final Logger LOGGER = LogManager.getLogger();
 	private static final Map<ResourceKey<Level>, Set<DecayTask>> DECAY_QUEUE = new HashMap<>();
+	private static final EquipmentSlot[] ARMOR_SLOTS = {
+			EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+	};
 
 	private static boolean isHardcoreLimbo(ServerLevel world) {
 		return ModDimensions.isLimboDimension(world)
@@ -52,37 +59,44 @@ public final class Decay {
 	/** Sample every nonempty section of a ticking chunk, even without adjacent fabric. */
 	public static void tickHardcoreChunk(ServerLevel world, LevelChunk chunk) {
 		if (!isHardcoreLimbo(world)) return;
-		double chance = DimensionalDoors.getConfig().getDecayConfig().decaySpreadChance;
-		if (!(chance > 0)) return;
+		var config = DimensionalDoors.getConfig().getDecayConfig();
+		double chance = config.hardcoreLimboDecaySpreadChance;
+		int samples = Math.max(0, Math.min(16, config.hardcoreLimboDecaySamplesPerSection));
+		if (!(chance > 0) || samples == 0) return;
 		BlockState origin = ModBlocks.UNRAVELLED_FABRIC.get().defaultBlockState();
 		RandomSource random = world.getRandom();
 		LevelChunkSection[] sections = chunk.getSections();
 		for (int i = 0; i < sections.length; i++) {
 			LevelChunkSection section = sections[i];
-			if (section.hasOnlyAir() || random.nextDouble() >= chance) continue;
-			int x = random.nextInt(16), y = random.nextInt(16), z = random.nextInt(16);
-			BlockState state = section.getBlockState(x, y, z);
-			if (state.isAir() || state.is(origin.getBlock())) continue;
-			BlockPos pos = new BlockPos(chunk.getPos().getMinBlockX() + x,
-					world.getMinBuildHeight() + 16 * i + y, chunk.getPos().getMinBlockZ() + z);
-			if (world.getWorldBorder().isWithinBounds(pos)) decayBlock(world, pos, origin, DecaySource.LIMBO);
+			if (section.hasOnlyAir()) continue;
+			for (int sample = 0; sample < samples; sample++) {
+				if (random.nextDouble() >= chance) continue;
+				int x = random.nextInt(16), y = random.nextInt(16), z = random.nextInt(16);
+				BlockState state = section.getBlockState(x, y, z);
+				if (state.isAir() || state.is(origin.getBlock())) continue;
+				BlockPos pos = new BlockPos(chunk.getPos().getMinBlockX() + x,
+						world.getMinBuildHeight() + 16 * i + y, chunk.getPos().getMinBlockZ() + z);
+				if (world.getWorldBorder().isWithinBounds(pos)) decayBlock(world, pos, origin, DecaySource.LIMBO);
+			}
 		}
 	}
 
 	/** Extra nearby samples make small isolated structures decay noticeably faster. */
 	private static void tickHardcoreNearby(ServerLevel world) {
 		if (!isHardcoreLimbo(world)) return;
-		double chance = DimensionalDoors.getConfig().getDecayConfig().decaySpreadChance;
-		if (!(chance > 0)) return;
+		var config = DimensionalDoors.getConfig().getDecayConfig();
+		double chance = config.hardcoreLimboDecaySpreadChance;
+		int samples = Math.max(0, Math.min(256, config.hardcoreLimboDecaySamplesNearPlayer));
+		if (!(chance > 0) || samples == 0) return;
 		BlockState origin = ModBlocks.UNRAVELLED_FABRIC.get().defaultBlockState();
 		RandomSource random = world.getRandom();
 		for (ServerPlayer player : world.players()) {
 			if (player.isSpectator() || Math.floorMod(player.tickCount + player.getId(), 5) != 0) continue;
 			BlockPos center = player.blockPosition();
-			for (int i = 0; i < 16; i++) {
+			for (int i = 0; i < samples; i++) {
 				if (random.nextDouble() >= chance) continue;
-				int horizontal = i < 8 ? 5 : 16;
-				int vertical = i < 8 ? 5 : 8;
+				int horizontal = i % 2 == 0 ? 5 : 16;
+				int vertical = i % 2 == 0 ? 5 : 8;
 				BlockPos pos = center.offset(random.nextInt(horizontal * 2 + 1) - horizontal,
 						random.nextInt(vertical * 2 + 1) - vertical,
 						random.nextInt(horizontal * 2 + 1) - horizontal);
@@ -101,7 +115,10 @@ public final class Decay {
 	public static void applySpreadDecay(ServerLevel world, BlockPos pos, RandomSource random, DecaySource source) {
 		//Check if we randomly apply decay spread or not. This can be used to moderate the frequency of
 		//full spread decay checks, which can also shift its performance impact on the game.
-		if (random.nextDouble() < DimensionalDoors.getConfig().getDecayConfig().decaySpreadChance) {
+		var config = DimensionalDoors.getConfig().getDecayConfig();
+		double chance = source == DecaySource.LIMBO && isHardcoreLimbo(world)
+				? config.hardcoreLimboDecaySpreadChance : config.decaySpreadChance;
+		if (random.nextDouble() < chance) {
 			BlockState origin = world.getBlockState(pos);
 
 			//Apply decay to the blocks above, below, and on all four sides.
@@ -142,8 +159,8 @@ public final class Decay {
 				ExtendedServerPlayNetworkHandler.get(player.connection).getDimDoorsPacketHandler().sendPacket(new RenderBreakBlockS2CPacket(pos, 5));
 			});
 			world.playSound(null, pos.getX(), pos.getY(), pos.getZ(), ModSoundEvents.TEARING.get(), SoundSource.BLOCKS, 0.5f, 1f);
-			int delay = DimensionalDoors.getConfig().getDecayConfig().decayDelay;
-			if (hardcore && delay > 0) delay = Math.max(1, delay / 4);
+			var config = DimensionalDoors.getConfig().getDecayConfig();
+			int delay = hardcore ? Math.max(0, config.hardcoreLimboDecayDelay) : config.decayDelay;
 			queueDecay(world, pos, origin, pattern, source, delay);
 			break;
 		}
@@ -167,6 +184,31 @@ public final class Decay {
 			tasksToRun.forEach(task -> task.process(world));
 		}
 		tickHardcoreNearby(world);
+		tickHardcoreArmor(world);
+	}
+
+	/** Ambient Limbo corrosion wears equipped armor without dealing damage to the wearer. */
+	private static void tickHardcoreArmor(ServerLevel world) {
+		if (!isHardcoreLimbo(world)) return;
+		var config = DimensionalDoors.getConfig().getDecayConfig();
+		int interval = config.hardcoreLimboArmorDecayInterval;
+		int damage = config.hardcoreLimboArmorDecayDamage;
+		if (interval <= 0 || damage <= 0) return;
+
+		for (ServerPlayer player : world.players()) {
+			if (!player.isAlive() || player.isCreative() || player.isSpectator()
+					|| Math.floorMod((long) player.tickCount + player.getId(), (long) interval) != 0) continue;
+			for (EquipmentSlot slot : ARMOR_SLOTS) {
+				ItemStack stack = player.getItemBySlot(slot);
+				if (!stack.isDamageableItem() || !(stack.getItem() instanceof ArmorItem armor)
+						|| armor.getMaterial() == ModArmorMaterials.WORLD_THREAD
+						|| armor.getMaterial() == ModArmorMaterials.GARMENT_OF_REALITY) continue;
+
+				// Use vanilla durability, including Unbreaking and the equipment break animation.
+				stack.hurtAndBreak(Math.min(damage, stack.getMaxDamage()), player,
+						wearer -> wearer.broadcastBreakEvent(slot));
+			}
+		}
 	}
 
     public static class DecayLoader implements ResourceManagerReloadListener {

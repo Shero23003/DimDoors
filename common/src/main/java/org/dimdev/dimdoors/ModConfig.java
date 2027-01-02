@@ -226,6 +226,14 @@ public final class ModConfig implements ConfigData {
 		@Tooltip public double decaySpreadChance = 1.0;
 
 		@Tooltip public int decayDelay = 40;
+
+		// Independent environmental decay settings used only in Hardcore Limbo.
+		@Tooltip public double hardcoreLimboDecaySpreadChance = 1.0;
+		@Tooltip public int hardcoreLimboDecayDelay = 10;
+		@Tooltip public int hardcoreLimboDecaySamplesPerSection = 1;
+		@Tooltip public int hardcoreLimboDecaySamplesNearPlayer = 16;
+		@Tooltip public int hardcoreLimboArmorDecayInterval = 40;
+		@Tooltip public int hardcoreLimboArmorDecayDamage = 1;
 		public boolean decaysIntoAir = true;
 	}
 
